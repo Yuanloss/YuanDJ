@@ -63,6 +63,7 @@ export interface AppSettings {
   blivechatLang: string
   // 窗口行为
   closeToTray: boolean // 关闭时收起到托盘
+  hideFromCapture: boolean // 窗口对录屏/直播捕获隐身（Windows WDA_EXCLUDEFROMCAPTURE）
   windowOpacity: number // 主窗口透明度 (5-100)
   // 自动更新
   autoUpdate: boolean // 是否启用自动更新

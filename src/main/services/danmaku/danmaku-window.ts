@@ -425,6 +425,14 @@ export function destroyDanmakuWindow() {
   danmakuWin = null
 }
 
+/** 让弹幕窗口对录屏/直播捕获隐身（跟随主窗口设置） */
+export function setDanmakuWindowHideFromCapture(hide: boolean): void {
+  if (!danmakuWin || danmakuWin.isDestroyed()) return
+  try { danmakuWin.setContentProtection(hide) } catch (e) {
+    console.warn('[Capture] 弹幕窗口设置隐身失败:', (e as Error).message)
+  }
+}
+
 export function isDanmakuWindowOpen(): boolean {
   return danmakuWin !== null && !danmakuWin.isDestroyed()
 }

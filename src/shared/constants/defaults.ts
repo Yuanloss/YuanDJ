@@ -214,6 +214,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   blivechatLang: 'zh',
   // 窗口行为
   closeToTray: true, // 默认关闭时收起到托盘
+  hideFromCapture: false, // 默认允许被 OBS/录屏捕获
   windowOpacity: 90, // 默认90%透明度
   // 自动更新
   autoUpdate: true, // 默认启用自动更新

@@ -73,6 +73,8 @@ interface ElectronAPI {
   setAlwaysOnTop: (flag: boolean) => Promise<boolean>
   isAlwaysOnTop: () => Promise<boolean>
   setResizable: (flag: boolean) => Promise<boolean>
+  setHideFromCapture: (hide: boolean) => Promise<boolean>
+  isHideFromCapture: () => Promise<boolean>
   isResizable: () => Promise<boolean>
   onLogAdd: (cb: (msg: string) => void) => void
   onBeforeClose: (cb: () => void) => void

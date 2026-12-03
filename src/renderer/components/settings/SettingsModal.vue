@@ -70,6 +70,17 @@
             </label>
           </div>
           <div class="setting-row">
+            <span>对录屏 / 直播隐身</span>
+            <label class="toggle-label">
+              <input type="checkbox" :checked="settingsStore.settings.hideFromCapture" @change="toggleHideFromCapture" />
+              <span class="toggle-text">{{ settingsStore.settings.hideFromCapture ? '已隐身' : '可被捕获' }}</span>
+            </label>
+          </div>
+          <p class="section-desc">
+            开启后本软件的窗口不会被 OBS / 录屏 / 截图捕获（直播画面和 B站回放里都不会出现它，本机照常显示），
+            需要 Windows 10 2004 及以上；开启后 OBS 里也看不到它。
+          </p>
+          <div class="setting-row">
             <span>关闭时收起到托盘</span>
             <label class="toggle-label">
               <input type="checkbox" :checked="settingsStore.settings.closeToTray" @change="toggleCloseToTray" />
@@ -1757,6 +1768,16 @@ async function installUpdate() {
 }
 
 // ===== 窗口行为 =====
+
+async function toggleHideFromCapture() {
+  const next = !settingsStore.settings.hideFromCapture
+  settingsStore.settings.hideFromCapture = next
+  try {
+    await window.electronAPI.setHideFromCapture(next)
+  } catch (e) {
+    console.warn('设置窗口隐身失败:', (e as Error).message)
+  }
+}
 
 function toggleCloseToTray() {
   settingsStore.settings.closeToTray = !settingsStore.settings.closeToTray

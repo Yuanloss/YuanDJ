@@ -137,6 +137,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke('window:set-always-on-top', flag),
   isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
   setResizable: (flag: boolean) => ipcRenderer.invoke('window:set-resizable', flag),
+  setHideFromCapture: (hide: boolean) => ipcRenderer.invoke('window:set-hide-from-capture', hide),
+  isHideFromCapture: () => ipcRenderer.invoke('window:is-hide-from-capture'),
   isResizable: () => ipcRenderer.invoke('window:is-resizable'),
 
   // 日志

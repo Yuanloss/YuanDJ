@@ -7,7 +7,7 @@ import { registerSettingsIpc } from './settings.ipc'
 import { registerLiveIpc } from './live.ipc'
 import { broadcastObsData, startObsServer, stopObsServer, autoConnectHeartRate, broadcastHeartRateStyle } from '../services/obs'
 import { store } from '../services/store'
-import { openDanmakuWindow, closeDanmakuWindow, setDanmakuWindowFixed, toggleDanmakuWindowFixed, setDanmakuWindowShowBorder, setDanmakuWindowCollapseInput, setDanmakuWindowBgColor, setDanmakuWindowOpacity, updateDanmakuWindowCss, updateDanmakuWindowUrl, isDanmakuWindowOpen, getDanmakuWindowConfig, setMousePassthrough, registerDanmakuFixShortcut } from '../services/danmaku/danmaku-window'
+import { openDanmakuWindow, closeDanmakuWindow, setDanmakuWindowFixed, toggleDanmakuWindowFixed, setDanmakuWindowShowBorder, setDanmakuWindowCollapseInput, setDanmakuWindowBgColor, setDanmakuWindowOpacity, updateDanmakuWindowCss, updateDanmakuWindowUrl, isDanmakuWindowOpen, getDanmakuWindowConfig, setMousePassthrough, registerDanmakuFixShortcut, setDanmakuWindowHideFromCapture } from '../services/danmaku/danmaku-window'
 
 export function registerIpcHandlers(mainWindow: BrowserWindow) {
   registerDanmakuIpc(mainWindow)
@@ -37,6 +37,23 @@ export function registerIpcHandlers(mainWindow: BrowserWindow) {
     return flag
   })
   ipcMain.handle('window:is-resizable', () => mainWindow.isResizable())
+
+  // 对屏幕捕获隐身：Windows 10 2004+ 的 WDA_EXCLUDEFROMCAPTURE，
+  // 开启后 OBS（显示器/窗口捕获）、录屏、截图都拍不到本窗口，但本机仍正常显示。
+  const applyHideFromCapture = (hide: boolean) => {
+    try { mainWindow.setContentProtection(hide) } catch (e) {
+      console.warn('[Capture] 主窗口设置隐身失败:', (e as Error).message)
+    }
+    setDanmakuWindowHideFromCapture(hide)
+  }
+  ipcMain.handle('window:set-hide-from-capture', (_event, hide: boolean) => {
+    applyHideFromCapture(hide)
+    return hide
+  })
+  ipcMain.handle('window:is-hide-from-capture', () => store.get('app_hideFromCapture') === 'true')
+
+  // 启动时按配置恢复
+  if (store.get('app_hideFromCapture') === 'true') applyHideFromCapture(true)
 
   // 打开 OBS 样式设置窗口（独立窗口，位置/大小持久化）
   ipcMain.handle('window:open-style', (_event, port: number) => {
