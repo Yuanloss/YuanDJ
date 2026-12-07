@@ -4,7 +4,16 @@ import { neteaseApi } from '../services/music/netease-api'
 import { bilibiliAuth } from '../services/music/bilibili-video'
 import { store } from '../services/store'
 import { sendPlayEvent, prefetchNextSongs, isMvModeEnabled, prepareMvForSong } from './player.ipc'
+import { checkRequestAllowed, checkBlacklisted } from '../services/request-policy'
+
+function checkBlacklistedBySongId(songId: string): string | null {
+  const cached = store.getCacheItem(songId)
+  const entry = store.getHistory(200).find(h => h.songId === songId)
+  const song = cached || (entry ? { title: entry.title, artist: entry.artist, id: entry.songId, sourceId: entry.sourceId } : null)
+  return song ? checkBlacklisted(song as any) : null
+}
 import type { SongItem } from '../../shared/types/song'
+import { parseBiliInput } from '../../shared/utils/bili-input'
 
 function notifyQueueUpdate(win: BrowserWindow) {
   win.webContents.send('song:playlist-updated', playlistManager.getQueue())
@@ -145,6 +154,14 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
   })
 
   ipcMain.handle('playlist:insert-top', (_, song: any) => {
+    const policy = checkRequestAllowed(song, song.requesterName || '控制台')
+    if (!policy.ok) {
+      const why = policy.reason === 'blacklist'
+        ? `歌曲在禁歌名单中（${policy.detail}）`
+        : `队列里的点歌已达上限（${policy.detail}）`
+      mainWindow.webContents.send('log:add', `点歌被拒：${why}`)
+      return { success: false, reason: policy.reason, detail: policy.detail }
+    }
     const inserted = playlistManager.insertTop(song)
     notifyQueueUpdate(mainWindow)
     if (inserted) {
@@ -153,6 +170,37 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
     } else {
       mainWindow.webContents.send('log:add', `点歌失败：队列里已有 ${song.title}`)
     }
+    return { success: inserted }
+  })
+
+  // 播放历史
+  ipcMain.handle('history:list', (_e, limit?: number) => store.getHistory(limit ?? 100))
+  ipcMain.handle('history:clear', () => {
+    store.clearHistory()
+    return true
+  })
+  ipcMain.handle('history:replay', (_e, songId: string) => {
+    const banned = checkBlacklistedBySongId(songId)
+    if (banned) {
+      mainWindow.webContents.send('log:add', `历史播放被拒：该歌曲在禁歌名单中`)
+      return { success: false, reason: 'blacklist' }
+    }
+    const cached = store.getCacheItem(songId)
+    const entry = store.getHistory(200).find(h => h.songId === songId)
+    const song: any = cached || (entry ? {
+      id: entry.songId, title: entry.title, artist: entry.artist,
+      sourceId: entry.sourceId, cid: entry.cid, coverUrl: entry.coverUrl,
+      duration: entry.duration
+    } : null)
+    if (!song) return { success: false }
+    song.requesterName = '历史'
+    const inserted = playlistManager.insertTop(song)
+    notifyQueueUpdate(mainWindow)
+    mainWindow.webContents.send(
+      'log:add',
+      inserted ? `历史播放: ${song.title}` : `队列里已有 ${song.title}`
+    )
+    if (inserted) prefetchNextSongs(mainWindow, 3)
     return { success: inserted }
   })
 
@@ -238,18 +286,16 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
 
   // 搜索
   ipcMain.handle('search:song', async (_, keyword: string) => {
-    // BV号（可带分P）："BV1xxxxxxxxx" 或 "BV1xxxxxxxxx p3"
-    const bvMatch = keyword.match(/^BV[\w]{10}(?:\s*[pP]\s*(\d{1,3}))?$/i)
-    if (bvMatch) {
-      const bvid = bvMatch[0].slice(0, 12).replace(/^bv/i, 'BV')
-      const part = bvMatch[1] ? parseInt(bvMatch[1], 10) : 0
+    // B站点歌：支持 "BV1xxxx"、"点歌 BV1xxxx"、完整视频链接、带分P
+    const bili = parseBiliInput(keyword)
+    if (bili) {
+      const part = bili.part || 0
       if (part > 1) {
-        const song = await bilibiliAuth.getVideoPart(bvid, part)
+        const song = await bilibiliAuth.getVideoPart(bili.bvid, part)
         if (song) return song
-        // 分P不存在：回退第一P，避免点歌没反应
-        return bilibiliAuth.getVideoInfo(bvid)
+        return bilibiliAuth.getVideoInfo(bili.bvid)
       }
-      return bilibiliAuth.getVideoInfo(bvid)
+      return bilibiliAuth.getVideoInfo(bili.bvid)
     }
     // 判断是否是纯数字（歌曲ID）
     const idMatch = keyword.match(/^(\d{4,})$/)

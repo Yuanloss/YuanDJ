@@ -4,6 +4,8 @@ import { neteaseApi } from '../services/music/netease-api'
 import { bilibiliAuth } from '../services/music/bilibili-video'
 import { audioCache } from '../services/player/audio-cache'
 import { store } from '../services/store'
+import { triggerXmas } from '../services/xmas'
+import { isXmasText } from '../../shared/constants/xmas'
 import type { SongItem } from '../../shared/types/song'
 
 // 重入保护：防止 player:ended / player:next 被并发调用导致跳歌
@@ -337,6 +339,11 @@ export async function sendPlayEvent(win: BrowserWindow, song: SongItem): Promise
   const cacheTag = song.playUrl?.startsWith('file://') ? ' [本地缓存]' : ''
   const mvAudioTag = useMvAudio ? ' [MV音频]' : ''
   win.webContents.send('log:add', `${srcTag} 正在播放: ${song.title} - ${song.artist}${requester}${cacheTag}${mvAudioTag}`)
+
+  // 圣诞彩蛋：歌曲真正开始播放时检测（点歌时只是入队，不算播放）
+  if (isXmasText(song.title) || isXmasText(song.artist)) {
+    void triggerXmas(win)
+  }
 
   // 后台下载当前播放歌曲到本地缓存
   // - MV 音频源模式：MV 已在 prepareMvForSong 中触发下载，无需再下载音频

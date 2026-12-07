@@ -5,6 +5,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   userCooldown: 1, // 用户冷却时间（秒）
   maxQueueSize: 50, // 最大队列
   songCooldown: 10, // 点歌冷却时间（秒）
+  requestPerUserLimit: 3, // 每个观众最多同时 3 首在队列中
+  blacklist: '', // 禁歌名单（每行一条）
   theme: 'dark', // 明暗主题
   accentColor: '#00b5e5', // 主题色
   alwaysOnTop: false, // 是否总在顶部
@@ -248,6 +250,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lyricStyleMigrated: false, // 一次性迁移标记：首次启动时套用新的高可读歌词默认值
 requestRulesMigrated: false, // 一次性迁移标记：把点歌规则改成 1 秒/10 秒/队列 50
   updateMirror: '', // 更新加速前缀，留空则使用内置镜像列表
+  updateServer: 'http://58.87.104.12/yuandj/updates/', // 首选更新源（自有服务器）
+  xmasEggEnabled: true, // 圣诞彩蛋默认开启
+  xmasEggPerDay: 3, // 每天最多触发 3 次（0=不限）
+  xmasEggDecemberOnly: true, // 仅在 12 月自动触发
   // 心率监测
   lastHeartRateDevice: '', // 上次连接的蓝牙心率设备ID（MAC）
   lastHeartRateDeviceName: '', // 上次连接的蓝牙心率设备名

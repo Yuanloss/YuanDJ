@@ -3,8 +3,9 @@ import { ref } from 'vue'
 import PlaylistPanel from './PlaylistPanel.vue'
 import LivePanel from './LivePanel.vue'
 import DanmakuPanel from './DanmakuPanel.vue'
+import HistoryPanel from './HistoryPanel.vue'
 
-const activeTab = ref<'queue' | 'live' | 'danmaku'>('queue')
+const activeTab = ref<'queue' | 'live' | 'danmaku' | 'history'>('queue')
 </script>
 
 <template>
@@ -25,11 +26,17 @@ const activeTab = ref<'queue' | 'live' | 'danmaku'>('queue')
         :class="{ active: activeTab === 'danmaku' }"
         @click="activeTab = 'danmaku'"
       >弹幕</button>
+      <button
+        class="tab-btn"
+        :class="{ active: activeTab === 'history' }"
+        @click="activeTab = 'history'"
+      >历史</button>
     </div>
     <div class="tab-content">
       <PlaylistPanel v-show="activeTab === 'queue'" />
       <LivePanel v-show="activeTab === 'live'" />
       <DanmakuPanel v-show="activeTab === 'danmaku'" />
+      <HistoryPanel v-show="activeTab === 'history'" :active="activeTab === 'history'" />
     </div>
   </div>
 </template>

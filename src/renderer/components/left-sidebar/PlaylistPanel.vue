@@ -182,7 +182,10 @@ async function manualSearch() {
       song.requesterName = '控制台'
       const res = await window.electronAPI.playlistInsertTop(song)
       if (res && (res as any).success === false) {
-        showToast('队列里已有这首歌，播完后可再点', 'info')
+        const reason = (res as any).reason
+        if (reason === 'blacklist') showToast('这首歌在禁歌名单中，无法点歌', 'error')
+        else if (reason === 'userLimit') showToast(`队列里的点歌已达上限（${(res as any).detail || ''}）`, 'warning')
+        else showToast('队列里已有这首歌，播完后可再点', 'info')
       } else {
         searchText.value = ''
       }

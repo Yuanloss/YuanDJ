@@ -2,6 +2,8 @@ export interface AppSettings {
   roomId: number
   userCooldown: number
   songCooldown: number
+  requestPerUserLimit: number // 每个观众最多同时在队列中的点歌数（0=不限）
+  blacklist: string // 禁歌名单：每行一条，普通文本包含匹配，id: 开头为精确匹配
   maxQueueSize: number
   theme: 'dark' | 'light'
   accentColor: string
@@ -97,6 +99,10 @@ export interface AppSettings {
   lyricStyleMigrated: boolean // 是否已把歌词样式迁移到高可读默认值（一次性）
 requestRulesMigrated: boolean // 是否已把点歌规则迁移到 1s/10s/队列 50（一次性）
   updateMirror: string // 自定义更新加速前缀（留空=内置镜像列表自动选择）
+  updateServer: string // 首选更新源（自有服务器，留空=内置默认地址）
+  xmasEggEnabled: boolean // 圣诞彩蛋开关
+  xmasEggPerDay: number // 每天最多触发次数（0=不限）
+  xmasEggDecemberOnly: boolean // 仅在 12 月自动触发
   // 心率监测
   lastHeartRateDevice: string // 上次连接的蓝牙心率设备ID（MAC）
   lastHeartRateDeviceName: string // 上次连接的蓝牙心率设备名

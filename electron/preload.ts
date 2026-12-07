@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   playerSeek: (time: number) => ipcRenderer.invoke('player:seek', time),
   playerNext: () => ipcRenderer.invoke('player:next'),
   playerPrev: () => ipcRenderer.invoke('player:prev'),
+  onXmasShow: (cb: (data: { port: number; duration: number }) => void) => {
+    const handler = (_: unknown, d: { port: number; duration: number }) => cb(d)
+    ipcRenderer.on('xmas:show', handler)
+    return () => ipcRenderer.removeListener('xmas:show', handler)
+  },
   onPlayerStateChanged: (cb: (state: unknown) => void) => {
     const handler = (_: unknown, s: unknown) => cb(s)
     ipcRenderer.on('player:state-changed', handler)
@@ -71,6 +76,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   // 播放列表
   getPlaylist: () => ipcRenderer.invoke('playlist:get'),
+  getHistory: (limit?: number) => ipcRenderer.invoke('history:list', limit),
+  clearHistory: () => ipcRenderer.invoke('history:clear'),
+  replayHistory: (songId: string) => ipcRenderer.invoke('history:replay', songId),
   playlistRemove: (songId: string) => ipcRenderer.invoke('playlist:remove', songId),
   playlistClear: () => ipcRenderer.invoke('playlist:clear'),
   playlistAddSong: (song: unknown) => ipcRenderer.invoke('playlist:add-song', song),
@@ -138,6 +146,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
   setResizable: (flag: boolean) => ipcRenderer.invoke('window:set-resizable', flag),
   setHideFromCapture: (hide: boolean) => ipcRenderer.invoke('window:set-hide-from-capture', hide),
+  triggerXmas: () => ipcRenderer.invoke('xmas:trigger'),
   isHideFromCapture: () => ipcRenderer.invoke('window:is-hide-from-capture'),
   isResizable: () => ipcRenderer.invoke('window:is-resizable'),
 

@@ -4,6 +4,7 @@ import { playlistManager } from '../services/player/playlist-manager'
 import { store } from '../services/store'
 import { sendDanmaku, getEmoticons, getUserEmoticons, getAllEmoticons } from '../services/live-manager'
 import { prefetchNextSongs } from './player.ipc'
+import { checkRequestAllowed } from '../services/request-policy'
 import { emoticonCache } from '../services/emoticon-cache'
 import { sendViewerJoinToDanmakuWindow, sendViewerListSyncToDanmakuWindow, sendStatusToDanmakuWindow } from '../services/danmaku/danmaku-window'
 
@@ -53,6 +54,14 @@ export function registerDanmakuIpc(mainWindow: BrowserWindow) {
       }
       ws.onSongRequest = (req) => {
         if (mainWindow.isDestroyed()) return
+        const policy = checkRequestAllowed(req.song, req.requesterName)
+        if (!policy.ok) {
+          const why = policy.reason === 'blacklist'
+            ? `歌曲在禁歌名单中（${policy.detail}）`
+            : `队列里的点歌已达上限（${policy.detail}）`
+          mainWindow.webContents.send('log:add', `${req.requesterName} 点歌被拒：${why}`)
+          return
+        }
         const inserted = playlistManager.insertTop(req.song)
         mainWindow.webContents.send('song:playlist-updated', playlistManager.getQueue())
         mainWindow.webContents.send(

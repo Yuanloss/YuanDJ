@@ -10,6 +10,8 @@ import { getOnlineRank } from '../live-manager'
 import { fetchWithTimeout } from '../../utils/fetch'
 import type { DanmakuStatus, ParsedSongRequest } from '../../../shared/types/danmaku'
 import type { SongItem } from '../../../shared/types/song'
+import { isBlacklisted, parseStoredBlacklist } from '../../../shared/constants/blacklist'
+import { parseBiliInput } from '../../../shared/utils/bili-input'
 
 
 // 点歌指令正则 — 必须 "点歌/點歌" + 空格 + 歌曲信息，没有空格则筛掉
@@ -396,6 +398,13 @@ export class LiveWS {
     const parsed = this.parseCommand(text)
     if (!parsed) return
 
+    // 禁歌名单预检（命中就不必再搜索了）
+    const banned = isBlacklisted(parseStoredBlacklist(store.get('app_blacklist')), [parsed.keyword, parsed.artist])
+    if (banned) {
+      this.onLog?.(`${uname} 点的「${parsed.keyword}」在禁歌名单中（${banned}）`)
+      return
+    }
+
     // 检查点歌冷却
     // 读取设置（逐键格式，与登录信息保存模式一致）
     const getSettingNum = (key: string, fallback: number): number => {
@@ -462,16 +471,15 @@ export class LiveWS {
   }
 
   parseCommand(text: string): ParsedSongRequest | null {
-    // B站: "点歌 BVxxxxxxx" / "点歌 BVxxxxxxx p3"
-    const mBili = text.match(BILI_PATTERN)
-    if (mBili) {
-      const part = mBili[2] ? parseInt(mBili[2], 10) : undefined
-      // 只规范 BV 前缀，其余字符大小写敏感不要动
-      const bvid = mBili[1].replace(/^bv/i, 'BV')
-      return {
-        type: 'bilibili',
-        keyword: bvid,
-        ...(part && part > 0 ? { part } : {}),
+    // B站: "点歌 BVxxxxxxx"（也支持无空格、完整视频链接、pN 分P）
+    if (/^[点點]歌/.test(text)) {
+      const bili = parseBiliInput(text)
+      if (bili) {
+        return {
+          type: 'bilibili',
+          keyword: bili.bvid,
+          ...(bili.part ? { part: bili.part } : {}),
+        }
       }
     }
 

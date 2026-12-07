@@ -155,6 +155,11 @@ class AppStore {
     return this.data.history.slice(-limit).reverse()
   }
 
+  clearHistory(): void {
+    this.data.history = []
+    this.markDirty()
+  }
+
   addHistory(song: SongItem, type: string, source: string, index: number): void {
     // 跳过无效标题
     if (!song.title) return

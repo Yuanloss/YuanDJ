@@ -1,6 +1,8 @@
 <template>
   <div class="app-root" :class="{ 'player-transparent': seeThroughPlayer }">
     <ToastNotification ref="toastRef" />
+    <!-- 圣诞树彩蛋（全屏浮层，不挡鼠标） -->
+    <XmasOverlay />
     <!-- 加载覆盖层：loading / loading-data 阶段显示，ready 阶段带淡出动画 -->
     <div
       v-show="showOverlay"
@@ -37,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import XmasOverlay from './components/XmasOverlay.vue'
 import { ref, provide, computed, watch, onUnmounted, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSettingsStore } from './stores/settings.store'

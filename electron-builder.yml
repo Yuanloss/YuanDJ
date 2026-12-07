@@ -23,6 +23,9 @@ win:
     - target: nsis
       arch:
         - x64
+    - target: portable
+      arch:
+        - x64
   icon: build/icon.ico
   requestedExecutionLevel: asInvoker
 
@@ -38,6 +41,7 @@ nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   artifactName: "YuanDJ.Setup.${version}.${ext}"
+  include: installer.nsh
 
 portable:
   artifactName: ${productName}-${version}-portable.${ext}

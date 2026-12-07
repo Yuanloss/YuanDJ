@@ -5,6 +5,7 @@ import { registerPlaylistIpc } from './playlist.ipc'
 import { registerAuthIpc } from './auth.ipc'
 import { registerSettingsIpc } from './settings.ipc'
 import { registerLiveIpc } from './live.ipc'
+import { triggerXmas } from '../services/xmas'
 import { broadcastObsData, startObsServer, stopObsServer, autoConnectHeartRate, broadcastHeartRateStyle } from '../services/obs'
 import { store } from '../services/store'
 import { openDanmakuWindow, closeDanmakuWindow, setDanmakuWindowFixed, toggleDanmakuWindowFixed, setDanmakuWindowShowBorder, setDanmakuWindowCollapseInput, setDanmakuWindowBgColor, setDanmakuWindowOpacity, updateDanmakuWindowCss, updateDanmakuWindowUrl, isDanmakuWindowOpen, getDanmakuWindowConfig, setMousePassthrough, registerDanmakuFixShortcut, setDanmakuWindowHideFromCapture } from '../services/danmaku/danmaku-window'
@@ -51,6 +52,12 @@ export function registerIpcHandlers(mainWindow: BrowserWindow) {
     return hide
   })
   ipcMain.handle('window:is-hide-from-capture', () => store.get('app_hideFromCapture') === 'true')
+
+  // 圣诞彩蛋：设置页手动触发（测试用）
+  ipcMain.handle('xmas:trigger', async () => {
+    await triggerXmas(mainWindow, { manual: true })
+    return true
+  })
 
   // 启动时按配置恢复
   if (store.get('app_hideFromCapture') === 'true') applyHideFromCapture(true)

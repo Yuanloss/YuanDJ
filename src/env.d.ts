@@ -27,6 +27,7 @@ interface ElectronAPI {
   playerSeek: (time: number) => Promise<void>
   playerNext: () => Promise<void>
   playerPrev: () => Promise<void>
+  onXmasShow: (cb: (data: { port: number; duration: number }) => void) => () => void
   onPlayerStateChanged: (cb: (state: any) => void) => () => void
   onPlayUrl: (cb: (data: any) => void) => () => void
   onPlayerPause: (cb: () => void) => () => void
@@ -36,6 +37,9 @@ interface ElectronAPI {
   playerEnded: () => void
   onLyricUpdate: (cb: (lyric: any[]) => void) => () => void
   getPlaylist: () => Promise<any[]>
+  getHistory: (limit?: number) => Promise<any[]>
+  clearHistory: () => Promise<boolean>
+  replayHistory: (songId: string) => Promise<{ success: boolean }>
   playlistRemove: (songId: string) => Promise<void>
   playlistClear: () => Promise<void>
   playlistAddSong: (song: any) => Promise<void>
@@ -74,6 +78,7 @@ interface ElectronAPI {
   isAlwaysOnTop: () => Promise<boolean>
   setResizable: (flag: boolean) => Promise<boolean>
   setHideFromCapture: (hide: boolean) => Promise<boolean>
+  triggerXmas: () => Promise<boolean>
   isHideFromCapture: () => Promise<boolean>
   isResizable: () => Promise<boolean>
   onLogAdd: (cb: (msg: string) => void) => void

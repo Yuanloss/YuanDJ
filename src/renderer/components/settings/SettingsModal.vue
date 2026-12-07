@@ -81,6 +81,35 @@
             需要 Windows 10 2004 及以上；开启后 OBS 里也看不到它。
           </p>
           <div class="setting-row">
+            <span>圣诞彩蛋</span>
+            <label class="toggle-label">
+              <input type="checkbox" :checked="settingsStore.settings.xmasEggEnabled" @change="settingsStore.settings.xmasEggEnabled = !settingsStore.settings.xmasEggEnabled" />
+              <span class="toggle-text">{{ settingsStore.settings.xmasEggEnabled ? '已开启' : '已关闭' }}</span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>每天最多触发(次)</span>
+            <input v-model.number="settingsStore.settings.xmasEggPerDay" type="number" class="input" min="0" />
+          </div>
+          <div class="setting-row">
+            <span>仅 12 月显示</span>
+            <label class="toggle-label">
+              <input type="checkbox" :checked="settingsStore.settings.xmasEggDecemberOnly" @change="settingsStore.settings.xmasEggDecemberOnly = !settingsStore.settings.xmasEggDecemberOnly" />
+              <span class="toggle-text">{{ settingsStore.settings.xmasEggDecemberOnly ? '仅 12 月' : '全年可用' }}</span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <span>手动测试</span>
+            <div class="about-actions">
+              <button class="btn" @click="testXmas">点燃圣诞树</button>
+            </div>
+          </div>
+          <p class="section-desc">
+            点歌 / BV 命中「圣诞、圣诞节、Christmas、Merry、Noel、Jingle Bells、Last Christmas」等关键词时，
+            在播放区域（歌词/视频框）内播放 30 秒圣诞树，不会挡住侧栏。默认仅 12 月生效、每天最多 1 次；
+            手动测试不受限制。OBS 里添加浏览器源 http://localhost:4680/xmas 可同步显示。
+          </p>
+          <div class="setting-row">
             <span>关闭时收起到托盘</span>
             <label class="toggle-label">
               <input type="checkbox" :checked="settingsStore.settings.closeToTray" @change="toggleCloseToTray" />
@@ -191,6 +220,19 @@
           <div class="setting-row">
             <span>同歌曲间隔(秒)</span>
             <input v-model.number="settingsStore.settings.songCooldown" type="number" class="input" />
+          </div>
+          <div class="setting-row">
+            <span>每人队列上限(首)</span>
+            <input v-model.number="settingsStore.settings.requestPerUserLimit" type="number" class="input" min="0" />
+          </div>
+          <div class="setting-row vertical">
+            <span>禁歌 / 黑名单</span>
+            <textarea
+              v-model="settingsStore.settings.blacklist"
+              class="input textarea"
+              rows="4"
+              placeholder="每行一条：歌名 / 歌手 / BV号 / 歌曲ID&#10;以 id: 开头表示精确匹配，例如：&#10;圣诞快乐&#10;id:BV1t54y1t7KB"
+            ></textarea>
           </div>
           <p class="section-desc">
             弹幕点歌格式：<b>点歌 歌名</b> / <b>点歌 歌名 歌手</b> / <b>点歌 网易云ID</b> / <b>点歌 BV号</b> /
@@ -1769,6 +1811,14 @@ async function installUpdate() {
 
 // ===== 窗口行为 =====
 
+async function testXmas() {
+  try {
+    await window.electronAPI.triggerXmas()
+  } catch (e) {
+    console.warn('触发彩蛋失败:', (e as Error).message)
+  }
+}
+
 async function toggleHideFromCapture() {
   const next = !settingsStore.settings.hideFromCapture
   settingsStore.settings.hideFromCapture = next
@@ -2130,6 +2180,9 @@ function copyHeartRateStyleUrl() {
 .connected { color: #4ec9b0; }
 .disconnected { color: var(--text-muted); }
 span.status-text { text-align: right; min-width: 50px; flex: none; }
+.setting-row.vertical { flex-direction: column; align-items: stretch; gap: 6px; }
+.setting-row.vertical > span { flex: none; margin-right: 0; }
+.input.textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.5; font-family: inherit; }
 .input { width: 90px; padding: 4px 6px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-primary); font-size: 12px; }
 .input:focus { border-color: var(--accent); outline: none; }
 .btn {

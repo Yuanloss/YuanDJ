@@ -8,6 +8,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync } from 'fs'
 import { store } from '../store'
 import { getLyricPage } from './pages/lyric'
+import { getXmasPage } from './pages/xmas'
 import { getQueuePage } from './pages/queue'
 import { getSongInfoPage } from './pages/songinfo'
 import { getStylePage } from './pages/style'
@@ -45,6 +46,7 @@ const pageMap: Record<string, string> = {
   '/queue': 'queue',
   '/songinfo': 'songinfo',
   '/heart-rate': 'heart-rate',
+  '/xmas': 'xmas',
 }
 
 function getPageKey(pathname: string): string {
@@ -60,6 +62,7 @@ function getPageHtml(page: string, port: number): string {
     case 'songinfo': return getSongInfoPage(port)
     case 'style':    return getStylePage(port)
     case 'heart-rate': return getHeartRatePage(port)
+    case 'xmas':       return getXmasPage(port)
     default: throw new Error('Unknown page: ' + page)
   }
 }
@@ -141,7 +144,7 @@ export async function startObsServer(): Promise<number> {
     }
 
     // 捕获页面 + 小工具页面 + 样式页面
-    const knownPages = ['/lyric', '/queue', '/songinfo', '/style', '/heart-rate', '/heart-rate-style']
+    const knownPages = ['/lyric', '/queue', '/songinfo', '/style', '/heart-rate', '/heart-rate-style', '/xmas']
     if (knownPages.includes(pathname)) {
       try {
         const pageKey = pathname.replace('/', '')
@@ -518,6 +521,16 @@ function dispatchHrMessage(data: any) {
   for (const client of hrClients) {
     if (client.readyState === WebSocket.OPEN) {
       try { client.send(msg) } catch { /* ignore */ }
+    }
+  }
+}
+
+/** 彩蛋：让所有 OBS 客户端播放圣诞树动画 */
+export function broadcastXmas(duration = 30) {
+  const msg = JSON.stringify({ type: 'xmas:show', duration })
+  for (const c of clients) {
+    if (c.readyState === WebSocket.OPEN) {
+      try { c.send(msg) } catch { /* ignore */ }
     }
   }
 }
