@@ -56,6 +56,10 @@ function migrateLegacyLogin(): void {
 
 migrateLegacyLogin()
 app.setPath('userData', userDataDir)
+
+import { patchConsole, logLine, getLogDir } from '../src/main/services/logger'
+import { migrateSecretIfNeeded } from '../src/main/services/secure-store'
+patchConsole()
 import { stopObsServer, killStaleHeartRateProcesses } from '../src/main/services/obs'
 import { destroyDanmakuWindow, registerDanmakuFixShortcutFromStore, unregisterDanmakuFixShortcut } from '../src/main/services/danmaku/danmaku-window'
 import { createTray, destroyTray } from '../src/main/services/tray'
@@ -64,6 +68,8 @@ import { initUpdater } from '../src/main/services/updater'
 // 修复 ffmpeg 视频解码兼容性问题（B站某些视频像素格式不受 Chromium GPU 解码支持）
 // 仅禁用硬件视频解码，保留 GPU 渲染和合成（否则 video autoplay 会失败）
 app.commandLine.appendSwitch('disable-accelerated-video-decode')
+// 允许彩蛋配乐 / 提示音在无用户手势时自动播放
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.commandLine.appendSwitch('disable-accelerated-video-encode')
 
 process.env.DIST = join(__dirname, '../dist')
@@ -71,6 +77,21 @@ process.env.PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST, 
 
 let mainWindow: BrowserWindow | null = null
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
+
+// 单实例锁：避免双开抢 OBS 端口 / 重复连心跳 / 队列各播各的
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  console.warn('[Bootstrap] 已有实例在运行，本次启动退出')
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.show()
+      mainWindow.focus()
+    }
+  })
+}
 
 // 关闭流程状态：防止竞态条件导致数据丢失
 let isQuitting = false
@@ -245,7 +266,15 @@ ipcMain.on('app:set-login-phase', (_event, inLogin: boolean) => {
 })
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return
   store.init()
+  // 把旧的明文 cookie 迁移为系统加密存储（safeStorage）
+  try {
+    migrateSecretIfNeeded('bilibili_cookie')
+    migrateSecretIfNeeded('netease_cookie')
+  } catch (e) {
+    console.warn('[Secure] cookie 加密迁移失败:', (e as Error).message)
+  }
   // 注册关闭流程监听器：渲染进程保存完成后通知主进程退出
   ipcMain.on('app:save-done', () => {
     if (!isQuitting) {

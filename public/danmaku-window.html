@@ -55,6 +55,13 @@
     transition: color 0.15s;
   }
   .dm-close-btn:hover { color: #e74c3c; }
+  .dm-sc-request {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; color: #999; cursor: pointer; flex-shrink: 0;
+    -webkit-app-region: no-drag;
+  }
+  .dm-sc-request input { margin: 0; width: 11px; height: 11px; }
+  .dm-sc-request:hover { color: #ccc; }
   .dm-follower-up { color: #e74c3c !important; }
   .dm-follower-down { color: #27ae60 !important; }
 
@@ -239,6 +246,10 @@
     <span class="dm-dot"></span>
     <span class="dm-status-text">等待连接...</span>
     <span class="dm-follower-count" style="display:none">粉丝 0</span>
+    <label class="dm-sc-request" title="启用 SC（醒目留言）点歌">
+      <input type="checkbox" id="dm-sc-request-toggle" />
+      <span>SC点歌</span>
+    </label>
     <button class="dm-close-btn" title="关闭弹幕窗口">✕</button>
   </div>
 
@@ -1213,6 +1224,21 @@
     if (!configReceived) { log('3秒未收到配置，重试 pull...'); pullConfig(); }
   }, 3000);
 })();
+
+/* ===== SC（醒目留言）点歌开关 ===== */
+(function () {
+  var el = document.getElementById('dm-sc-request-toggle')
+  if (!el || !window.electronAPI) return
+  window.electronAPI.getScRequestEnabled().then(function (v) {
+    el.checked = !!v
+  }).catch(function () {})
+  el.addEventListener('change', function () {
+    window.electronAPI.setScRequestEnabled(!!el.checked).catch(function () {})
+  })
+  if (window.electronAPI.onScRequestChanged) {
+    window.electronAPI.onScRequestChanged(function (v) { el.checked = !!v })
+  }
+})()
 </script>
 </body>
 </html>

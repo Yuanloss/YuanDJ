@@ -1,5 +1,6 @@
 // 从响应头中提取 cookies（参考 bilitool extract_cookies_from_headers）
 import { store } from '../services/store'
+import { getSecret } from '../services/secure-store'
 
 export function extractCookies(setCookieHeaders: string[]): Record<string, string> {
   const skipKeys = ['domain', 'path', 'expires', 'max-age', 'httponly', 'secure', 'samesite', 'sameparty', 'partitioned', 'priority']
@@ -52,7 +53,7 @@ export function parseCookieStrToMap(cookieStr: string): Record<string, string> {
 
 /** 提取已保存的 B站 Cookie 字符串（带回退重建） */
 export function getBilibiliCookieStr(): string {
-  const raw = store.get('bilibili_cookie')
+  const raw = getSecret('bilibili_cookie')
   if (!raw) return ''
   try {
     const cookies = JSON.parse(raw)

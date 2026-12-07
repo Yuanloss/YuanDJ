@@ -1,4 +1,5 @@
 import { store } from '../store'
+import { getSecret, setSecret } from '../secure-store'
 import type { SongItem } from '../../../shared/types/song'
 import { extractCookies, mergeCookies, parseCookieStrToMap, getBilibiliCookieStr } from '../../utils/cookie'
 import { fetchImageAsDataUrl, delay } from '../../utils/image'
@@ -30,7 +31,7 @@ export const bilibiliAuth = {
   async checkQRCode(qrcodeKey: string) {
     try {
       let cookieStr = ''
-      const savedCookie = store.get('bilibili_cookie')
+      const savedCookie = getSecret('bilibili_cookie')
       if (savedCookie) {
         try { cookieStr = JSON.parse(savedCookie).__cookie_str__ || '' } catch {}
       }
@@ -64,7 +65,7 @@ export const bilibiliAuth = {
         const navData = await fetchNavInfo(mergedCookieStr)
         if (navData) {
           cookieMap.__cookie_str__ = mergedCookieStr
-          store.set('bilibili_cookie', JSON.stringify(cookieMap))
+          setSecret('bilibili_cookie', JSON.stringify(cookieMap))
           store.set('bilibili_uname', navData.uname)
           store.set('bilibili_face', navData.face)
           store.set('bilibili_uid', String(navData.mid))
@@ -83,7 +84,7 @@ export const bilibiliAuth = {
       if (Object.keys(newCookies).length > 0) {
         const cookieMap = parseCookieStrToMap(mergedCookieStr)
         cookieMap.__cookie_str__ = mergedCookieStr
-        store.set('bilibili_cookie', JSON.stringify(cookieMap))
+        setSecret('bilibili_cookie', JSON.stringify(cookieMap))
       }
 
       return { success: false, status: scanCode }

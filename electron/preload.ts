@@ -30,8 +30,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   playerSeek: (time: number) => ipcRenderer.invoke('player:seek', time),
   playerNext: () => ipcRenderer.invoke('player:next'),
   playerPrev: () => ipcRenderer.invoke('player:prev'),
-  onXmasShow: (cb: (data: { port: number; duration: number }) => void) => {
-    const handler = (_: unknown, d: { port: number; duration: number }) => cb(d)
+  onXmasShow: (cb: (data: { port: number; duration: number; scene?: string; greeting?: string }) => void) => {
+    const handler = (_: unknown, d: { port: number; duration: number; scene?: string; greeting?: string }) => cb(d)
     ipcRenderer.on('xmas:show', handler)
     return () => ipcRenderer.removeListener('xmas:show', handler)
   },
@@ -147,6 +147,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setResizable: (flag: boolean) => ipcRenderer.invoke('window:set-resizable', flag),
   setHideFromCapture: (hide: boolean) => ipcRenderer.invoke('window:set-hide-from-capture', hide),
   triggerXmas: () => ipcRenderer.invoke('xmas:trigger'),
+  triggerFestival: (id: string) => ipcRenderer.invoke('festival:trigger', id),
+  getScRequestEnabled: () => ipcRenderer.invoke('sc-request:get'),
+  setScRequestEnabled: (enabled: boolean) => ipcRenderer.invoke('sc-request:set', enabled),
+  openLogsDir: () => ipcRenderer.invoke('logs:open'),
+  onScRequestChanged: (cb: (enabled: boolean) => void) => {
+    const h1 = (_: unknown, v: boolean) => cb(v)
+    ipcRenderer.on('settings:sc-request', h1)
+    ipcRenderer.on('danmaku-window:sc-request', h1)
+    return () => {
+      ipcRenderer.removeListener('settings:sc-request', h1)
+      ipcRenderer.removeListener('danmaku-window:sc-request', h1)
+    }
+  },
   isHideFromCapture: () => ipcRenderer.invoke('window:is-hide-from-capture'),
   isResizable: () => ipcRenderer.invoke('window:is-resizable'),
 

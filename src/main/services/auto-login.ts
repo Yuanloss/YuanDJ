@@ -1,4 +1,5 @@
 import { store } from './store'
+import { getSecret } from './secure-store'
 import type { AutoLoginResult, AuthState } from '../../shared/types/settings'
 import { fetchWithTimeout } from '../utils/fetch'
 import { fetchImageAsDataUrl } from '../utils/image'
@@ -7,8 +8,8 @@ import { getBilibiliCookieStr } from './music/bilibili-video'
 
 export const autoLogin = {
   async check(): Promise<AutoLoginResult> {
-    const bilibiliCookie = store.get('bilibili_cookie')
-    const neteaseCookie = store.get('netease_cookie')
+    const bilibiliCookie = getSecret('bilibili_cookie')
+    const neteaseCookie = getSecret('netease_cookie')
     const bilibiliUname = store.get('bilibili_uname') || ''
     const bilibiliFace = store.get('bilibili_face') || ''
     const bilibiliUid = parseInt(store.get('bilibili_uid') || '0', 10)

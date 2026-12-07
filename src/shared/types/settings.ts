@@ -4,6 +4,10 @@ export interface AppSettings {
   songCooldown: number
   requestPerUserLimit: number // 每个观众最多同时在队列中的点歌数（0=不限）
   blacklist: string // 禁歌名单：每行一条，普通文本包含匹配，id: 开头为精确匹配
+  scRequestEnabled: boolean // 是否允许 SC（醒目留言）点歌（默认关闭）
+  lyricKaraoke: boolean // 歌词逐字高亮
+  lyricTwoLine: boolean // 歌词双行对照（当前行 + 下一行）
+  festivalEggs: string // 节日彩蛋配置（JSON）
   maxQueueSize: number
   theme: 'dark' | 'light'
   accentColor: string

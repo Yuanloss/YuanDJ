@@ -27,7 +27,7 @@ interface ElectronAPI {
   playerSeek: (time: number) => Promise<void>
   playerNext: () => Promise<void>
   playerPrev: () => Promise<void>
-  onXmasShow: (cb: (data: { port: number; duration: number }) => void) => () => void
+  onXmasShow: (cb: (data: { port: number; duration: number; scene?: string; greeting?: string }) => void) => () => void
   onPlayerStateChanged: (cb: (state: any) => void) => () => void
   onPlayUrl: (cb: (data: any) => void) => () => void
   onPlayerPause: (cb: () => void) => () => void
@@ -79,6 +79,11 @@ interface ElectronAPI {
   setResizable: (flag: boolean) => Promise<boolean>
   setHideFromCapture: (hide: boolean) => Promise<boolean>
   triggerXmas: () => Promise<boolean>
+  triggerFestival: (id: string) => Promise<boolean>
+  getScRequestEnabled: () => Promise<boolean>
+  setScRequestEnabled: (enabled: boolean) => Promise<boolean>
+  openLogsDir: () => Promise<string>
+  onScRequestChanged: (cb: (enabled: boolean) => void) => () => void
   isHideFromCapture: () => Promise<boolean>
   isResizable: () => Promise<boolean>
   onLogAdd: (cb: (msg: string) => void) => void

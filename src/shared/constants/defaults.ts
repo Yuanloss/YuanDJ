@@ -7,6 +7,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   songCooldown: 10, // 点歌冷却时间（秒）
   requestPerUserLimit: 3, // 每个观众最多同时 3 首在队列中
   blacklist: '', // 禁歌名单（每行一条）
+  scRequestEnabled: false, // 默认关闭 SC（醒目留言）点歌
+  lyricKaraoke: true, // 默认开启歌词逐字高亮
+  lyricTwoLine: true, // 默认开启双行对照
+  festivalEggs: '', // 节日彩蛋配置（空=使用内置默认）
   theme: 'dark', // 明暗主题
   accentColor: '#00b5e5', // 主题色
   alwaysOnTop: false, // 是否总在顶部

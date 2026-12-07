@@ -4,8 +4,8 @@ import { neteaseApi } from '../services/music/netease-api'
 import { bilibiliAuth } from '../services/music/bilibili-video'
 import { audioCache } from '../services/player/audio-cache'
 import { store } from '../services/store'
-import { triggerXmas } from '../services/xmas'
-import { isXmasText } from '../../shared/constants/xmas'
+import { triggerFestival } from '../services/xmas'
+import { parseFestivalConfig, matchFestival } from '../../shared/constants/festival'
 import type { SongItem } from '../../shared/types/song'
 
 // 重入保护：防止 player:ended / player:next 被并发调用导致跳歌
@@ -340,9 +340,15 @@ export async function sendPlayEvent(win: BrowserWindow, song: SongItem): Promise
   const mvAudioTag = useMvAudio ? ' [MV音频]' : ''
   win.webContents.send('log:add', `${srcTag} 正在播放: ${song.title} - ${song.artist}${requester}${cacheTag}${mvAudioTag}`)
 
-  // 圣诞彩蛋：歌曲真正开始播放时检测（点歌时只是入队，不算播放）
-  if (isXmasText(song.title) || isXmasText(song.artist)) {
-    void triggerXmas(win)
+  // 节日彩蛋：歌曲真正开始播放时按节日关键词检测
+  try {
+    const cfg = parseFestivalConfig(store.get('app_festivalEggs'))
+    const monthLimited = store.get('app_xmasEggDecemberOnly') !== 'false'
+    const extra = (song as any).requestText || ''
+    const hit = matchFestival(`${song.title} ${song.artist} ${extra}`, cfg, monthLimited)
+    if (hit) void triggerFestival(win, hit)
+  } catch (e) {
+    console.warn('[Festival] 匹配失败:', (e as Error).message)
   }
 
   // 后台下载当前播放歌曲到本地缓存

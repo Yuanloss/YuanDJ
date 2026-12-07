@@ -1,5 +1,6 @@
 import QRCode from 'qrcode'
 import { store } from '../store'
+import { setSecret } from '../secure-store'
 import { apiRequest, weapiRequest } from '../../utils/netease-crypto'
 
 // 本地生成二维码 data URL
@@ -85,7 +86,7 @@ export const neteaseAuth = {
 
         // 保存 cookie
         const cookieObj = { ...cookies, __cookie_str__: cookieStr }
-        store.set('netease_cookie', JSON.stringify(cookieObj))
+        setSecret('netease_cookie', JSON.stringify(cookieObj))
 
         // 获取用户信息（使用 weapi 加密请求）
         let uname = '\u7f51\u6613\u4e91\u7528\u6237'

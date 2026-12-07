@@ -10,20 +10,38 @@
       <div class="lyrics-content" :style="{ paddingTop: `${scrollPadding}px`, paddingBottom: `${scrollPadding}px` }">
         <div v-if="playerStore.lyrics.length === 0" class="no-lyrics" :style="{ fontSize: `${settingsStore.settings.lyricFontSize}px` }">暂无歌词</div>
         <div
-          v-for="(line, idx) in playerStore.lyrics"
-          :key="idx"
+          v-for="item in visibleLines"
+          :key="item.idx"
           class="lyric-paragraph"
-          :class="{ active: idx === playerStore.currentLyricIndex }"
-          :style="lyricParagraphStyle(idx)"
+          :class="{ active: item.idx === playerStore.currentLyricIndex }"
+          :style="lyricParagraphStyle(item.idx)"
         >
           <!-- 分行模式：歌词和翻译各自独立一行 -->
           <template v-if="splitLyricTranslation">
-            <div class="lyric-original" :style="lyricTextStyle">{{ line.text }}</div>
-            <div class="lyric-translation" v-if="showTranslation && line.translation" :style="lyricTransStyle">{{ line.translation }}</div>
+            <div class="lyric-original" :style="lyricTextStyle">
+              <template v-if="karaokeOn && item.idx === playerStore.currentLyricIndex">
+                <span
+                  v-for="(ch, ci) in item.line.text"
+                  :key="ci"
+                  class="lyric-char"
+                  :class="{ sung: ci < sungCount(item.idx) }"
+                >{{ ch }}</span>
+              </template>
+              <template v-else>{{ item.line.text }}</template>
+            </div>
+            <div class="lyric-translation" v-if="showTranslation && item.line.translation" :style="lyricTransStyle">{{ item.line.translation }}</div>
           </template>
           <!-- 合并模式：翻译紧跟在歌词后面，同行显示 -->
           <div v-else class="lyric-original" :style="lyricTextStyle">
-            {{ line.text }}<span v-if="showTranslation && line.translation" class="lyric-translation-inline" :style="lyricTransInlineStyle">  「{{ line.translation }}」</span>
+            <template v-if="karaokeOn && item.idx === playerStore.currentLyricIndex">
+              <span
+                v-for="(ch, ci) in item.line.text"
+                :key="ci"
+                class="lyric-char"
+                :class="{ sung: ci < sungCount(item.idx) }"
+              >{{ ch }}</span>
+            </template>
+            <template v-else>{{ item.line.text }}</template><span v-if="showTranslation && item.line.translation" class="lyric-translation-inline" :style="lyricTransInlineStyle">  「{{ item.line.translation }}」</span>
           </div>
         </div>
       </div>
@@ -42,6 +60,35 @@ const lyricsContainer = ref<HTMLElement | null>(null)
 const scrollPadding = ref(200)
 
 const showTranslation = computed(() => settingsStore.settings.showLyricTranslation)
+const karaokeOn = computed(() => settingsStore.settings.lyricKaraoke)
+const twoLineOn = computed(() => settingsStore.settings.lyricTwoLine)
+
+/** 双行模式只显示当前行 + 下一行；普通模式显示全部 */
+const visibleLines = computed(() => {
+  const lines = playerStore.lyrics
+  if (!twoLineOn.value) {
+    return lines.map((line, idx) => ({ line, idx }))
+  }
+  const cur = playerStore.currentLyricIndex
+  return [cur, cur + 1]
+    .filter((i) => i >= 0 && i < lines.length)
+    .map((i) => ({ line: lines[i], idx: i }))
+})
+
+/** 逐字高亮：按当前行已唱时长换算已点亮字符数 */
+function sungCount(idx: number): number {
+  const lines = playerStore.lyrics
+  const line = lines[idx]
+  if (!line) return 0
+  // 注意：歌词 time 单位是「秒」（parseLyricList: min*60+sec+ms/1000）
+  const start = line.time
+  const end = lines[idx + 1] ? lines[idx + 1].time : start + 5
+  const now = playerStore.currentTime
+  if (now <= start) return 0
+  if (now >= end) return line.text.length
+  const ratio = (now - start) / Math.max(1, end - start)
+  return Math.floor(ratio * line.text.length)
+}
 const splitLyricTranslation = computed(() => settingsStore.settings.splitLyricTranslation)
 
 let resizeObserver: ResizeObserver | null = null
@@ -214,6 +261,8 @@ watch(() => playerStore.currentLyricIndex, () => {
 .lyric-paragraph.active .lyric-translation-inline {
   color: var(--text-primary); opacity: 0.85;
 }
+.lyric-char { transition: opacity 0.12s linear; opacity: 0.55; }
+.lyric-char.sung { opacity: 1; }
 .lyric-original { font-size: inherit; color: var(--text-muted); line-height: 1.5; white-space: pre-wrap; }
 .lyric-translation { font-size: 0.85em; color: var(--text-muted); opacity: 0.6; line-height: 1.4; white-space: pre-wrap; margin-top: 2px; }
 .lyric-translation-inline { font-size: 0.85em; opacity: 0.75; }

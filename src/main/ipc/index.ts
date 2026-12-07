@@ -5,10 +5,12 @@ import { registerPlaylistIpc } from './playlist.ipc'
 import { registerAuthIpc } from './auth.ipc'
 import { registerSettingsIpc } from './settings.ipc'
 import { registerLiveIpc } from './live.ipc'
-import { triggerXmas } from '../services/xmas'
+import { triggerXmas, triggerFestival } from '../services/xmas'
+import { getFestival } from '../../shared/constants/festival'
+import { getLogDir } from '../services/logger'
 import { broadcastObsData, startObsServer, stopObsServer, autoConnectHeartRate, broadcastHeartRateStyle } from '../services/obs'
 import { store } from '../services/store'
-import { openDanmakuWindow, closeDanmakuWindow, setDanmakuWindowFixed, toggleDanmakuWindowFixed, setDanmakuWindowShowBorder, setDanmakuWindowCollapseInput, setDanmakuWindowBgColor, setDanmakuWindowOpacity, updateDanmakuWindowCss, updateDanmakuWindowUrl, isDanmakuWindowOpen, getDanmakuWindowConfig, setMousePassthrough, registerDanmakuFixShortcut, setDanmakuWindowHideFromCapture } from '../services/danmaku/danmaku-window'
+import { openDanmakuWindow, closeDanmakuWindow, setDanmakuWindowFixed, toggleDanmakuWindowFixed, setDanmakuWindowShowBorder, setDanmakuWindowCollapseInput, setDanmakuWindowBgColor, setDanmakuWindowOpacity, updateDanmakuWindowCss, updateDanmakuWindowUrl, isDanmakuWindowOpen, getDanmakuWindowConfig, setMousePassthrough, registerDanmakuFixShortcut, setDanmakuWindowHideFromCapture, sendScRequestToDanmakuWindow } from '../services/danmaku/danmaku-window'
 
 export function registerIpcHandlers(mainWindow: BrowserWindow) {
   registerDanmakuIpc(mainWindow)
@@ -53,9 +55,36 @@ export function registerIpcHandlers(mainWindow: BrowserWindow) {
   })
   ipcMain.handle('window:is-hide-from-capture', () => store.get('app_hideFromCapture') === 'true')
 
-  // 圣诞彩蛋：设置页手动触发（测试用）
+  // 打开日志目录
+  ipcMain.handle('logs:open', async () => {
+    const dir = getLogDir()
+    try { await shell.openPath(dir) } catch (e) { console.warn('[Logger] 打开日志目录失败:', (e as Error).message) }
+    return dir
+  })
+
+  // SC（醒目留言）点歌开关
+  ipcMain.handle('sc-request:get', () => {
+    const raw = store.get('app_scRequestEnabled')
+    return raw === 'true' || raw === '1'
+  })
+  ipcMain.handle('sc-request:set', (_e, enabled: boolean) => {
+    store.set('app_scRequestEnabled', enabled ? 'true' : 'false')
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('settings:sc-request', enabled)
+    }
+    sendScRequestToDanmakuWindow(enabled)
+    return enabled
+  })
+
+  // 节日彩蛋：设置页手动触发（测试用）
   ipcMain.handle('xmas:trigger', async () => {
     await triggerXmas(mainWindow, { manual: true })
+    return true
+  })
+  ipcMain.handle('festival:trigger', async (_e, id: string) => {
+    const def = getFestival(String(id))
+    if (!def) return false
+    await triggerFestival(mainWindow, def, { manual: true })
     return true
   })
 

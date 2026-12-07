@@ -81,7 +81,7 @@
             需要 Windows 10 2004 及以上；开启后 OBS 里也看不到它。
           </p>
           <div class="setting-row">
-            <span>圣诞彩蛋</span>
+            <span>节日彩蛋（总开关）</span>
             <label class="toggle-label">
               <input type="checkbox" :checked="settingsStore.settings.xmasEggEnabled" @change="settingsStore.settings.xmasEggEnabled = !settingsStore.settings.xmasEggEnabled" />
               <span class="toggle-text">{{ settingsStore.settings.xmasEggEnabled ? '已开启' : '已关闭' }}</span>
@@ -92,10 +92,10 @@
             <input v-model.number="settingsStore.settings.xmasEggPerDay" type="number" class="input" min="0" />
           </div>
           <div class="setting-row">
-            <span>仅 12 月显示</span>
+            <span>按节日月份生效</span>
             <label class="toggle-label">
               <input type="checkbox" :checked="settingsStore.settings.xmasEggDecemberOnly" @change="settingsStore.settings.xmasEggDecemberOnly = !settingsStore.settings.xmasEggDecemberOnly" />
-              <span class="toggle-text">{{ settingsStore.settings.xmasEggDecemberOnly ? '仅 12 月' : '全年可用' }}</span>
+              <span class="toggle-text">{{ settingsStore.settings.xmasEggDecemberOnly ? '按月份' : '全年可用' }}</span>
             </label>
           </div>
           <div class="setting-row">
@@ -106,9 +106,34 @@
           </div>
           <p class="section-desc">
             点歌 / BV 命中「圣诞、圣诞节、Christmas、Merry、Noel、Jingle Bells、Last Christmas」等关键词时，
-            在播放区域（歌词/视频框）内播放 30 秒圣诞树，不会挡住侧栏。默认仅 12 月生效、每天最多 1 次；
+            在播放区域（歌词/视频框）内播放节日动画，不会挡住侧栏。默认可按节日月份生效、每天最多 3 次；
             手动测试不受限制。OBS 里添加浏览器源 http://localhost:4680/xmas 可同步显示。
           </p>
+          <div class="setting-row vertical">
+            <span>节日彩蛋（可调整启用与关键词）</span>
+            <div class="festival-list">
+              <div v-for="f in FESTIVALS" :key="f.id" class="festival-item">
+                <label class="toggle-label">
+                  <input type="checkbox" :checked="festivalResolved(f.id).enabled" @change="toggleFestival(f.id)" />
+                  <span class="toggle-text">{{ f.name }}</span>
+                </label>
+                <input
+                  class="input festival-date"
+                  :value="festivalDate(f.id)"
+                  placeholder="日期 MM-DD"
+                  title="固定日期（留空=按月份触发）"
+                  @change="setFestivalDate(f.id, $event)"
+                />
+                <input
+                  class="input festival-kw"
+                  :value="festivalKeywords(f.id)"
+                  placeholder="关键词，用逗号分隔"
+                  @change="setFestivalKeywords(f.id, $event)"
+                />
+                <button class="btn festival-fire" @click="fireFestival(f.id)">点燃</button>
+              </div>
+            </div>
+          </div>
           <div class="setting-row">
             <span>关闭时收起到托盘</span>
             <label class="toggle-label">
@@ -220,6 +245,13 @@
           <div class="setting-row">
             <span>同歌曲间隔(秒)</span>
             <input v-model.number="settingsStore.settings.songCooldown" type="number" class="input" />
+          </div>
+          <div class="setting-row">
+            <span>启用 SC 点歌（醒目留言）</span>
+            <label class="toggle-label">
+              <input type="checkbox" :checked="settingsStore.settings.scRequestEnabled" @change="toggleScRequest" />
+              <span class="toggle-text">{{ settingsStore.settings.scRequestEnabled ? '已开启' : '已关闭' }}</span>
+            </label>
           </div>
           <div class="setting-row">
             <span>每人队列上限(首)</span>
@@ -412,6 +444,20 @@
                     class="range-slider"
                   />
                 </div>
+              </div>
+              <div class="setting-row">
+                <span>逐字高亮（卡拉OK）</span>
+                <label class="toggle-label">
+                  <input type="checkbox" :checked="settingsStore.settings.lyricKaraoke" @change="settingsStore.settings.lyricKaraoke = !settingsStore.settings.lyricKaraoke" />
+                  <span class="toggle-text">{{ settingsStore.settings.lyricKaraoke ? '已开启' : '已关闭' }}</span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <span>双行对照（当前 + 下一句）</span>
+                <label class="toggle-label">
+                  <input type="checkbox" :checked="settingsStore.settings.lyricTwoLine" @change="settingsStore.settings.lyricTwoLine = !settingsStore.settings.lyricTwoLine" />
+                  <span class="toggle-text">{{ settingsStore.settings.lyricTwoLine ? '已开启' : '已关闭' }}</span>
+                </label>
               </div>
               <div class="setting-row">
                 <span>字重</span>
@@ -1019,6 +1065,7 @@
             <div class="about-actions">
               <button class="btn" @click="exportConfig">导出配置</button>
               <button class="btn" @click="importConfig">导入配置</button>
+              <button class="btn" @click="openLogs">打开日志目录</button>
               <button class="btn reset-data-btn" @click="resetAllData">重置数据</button>
             </div>
           </div>
@@ -1086,6 +1133,7 @@ import { useAuthStore } from '../../stores/auth.store'
 import { useSettingsStore } from '../../stores/settings.store'
 import { useDanmakuStore } from '../../stores/danmaku.store'
 import ColorPicker from './ColorPicker.vue'
+import { FESTIVALS, parseFestivalConfig, serializeFestivalConfig, resolveFestival } from '@shared/constants/festival'
 import ConfirmDialog from './ConfirmDialog.vue'
 import CustomSelect from './CustomSelect.vue'
 import defaultDanmakuCss from '../../assets/styles/danmaku.css?raw'
@@ -1811,6 +1859,65 @@ async function installUpdate() {
 
 // ===== 窗口行为 =====
 
+const festivalMap = computed(() => parseFestivalConfig(settingsStore.settings.festivalEggs))
+function festivalResolved(id: string) {
+  const def = FESTIVALS.find((f) => f.id === id)
+  return def ? resolveFestival(def, festivalMap.value) : { enabled: false, keywords: [] as string[], date: '' }
+}
+function festivalDate(id: string): string {
+  return festivalResolved(id).date || ''
+}
+function setFestivalDate(id: string, e: Event) {
+  const raw = (e.target as HTMLInputElement).value || ''
+  const map = { ...festivalMap.value }
+  map[id] = { ...(map[id] || {}), date: raw.trim() }
+  saveFestivalMap(map)
+}
+async function fireFestival(id: string) {
+  try {
+    await window.electronAPI.triggerFestival(id)
+  } catch (e) {
+    console.warn('触发节日彩蛋失败:', (e as Error).message)
+  }
+}
+function festivalKeywords(id: string): string {
+  return festivalResolved(id).keywords.join('，')
+}
+function saveFestivalMap(map: Record<string, { enabled?: boolean; keywords?: string[] }>) {
+  settingsStore.settings.festivalEggs = serializeFestivalConfig(map)
+}
+function toggleFestival(id: string) {
+  const map = { ...festivalMap.value }
+  const cur = festivalResolved(id).enabled
+  map[id] = { ...(map[id] || {}), enabled: !cur }
+  saveFestivalMap(map)
+}
+function setFestivalKeywords(id: string, e: Event) {
+  const raw = (e.target as HTMLInputElement).value || ''
+  const keywords = raw.split(/[，,]/).map((s) => s.trim()).filter(Boolean)
+  const map = { ...festivalMap.value }
+  map[id] = { ...(map[id] || {}), keywords }
+  saveFestivalMap(map)
+}
+
+async function openLogs() {
+  try {
+    await window.electronAPI.openLogsDir()
+  } catch (e) {
+    console.warn('打开日志目录失败:', (e as Error).message)
+  }
+}
+
+async function toggleScRequest() {
+  const next = !settingsStore.settings.scRequestEnabled
+  settingsStore.settings.scRequestEnabled = next
+  try {
+    await window.electronAPI.setScRequestEnabled(next)
+  } catch (e) {
+    console.warn('设置 SC 点歌失败:', (e as Error).message)
+  }
+}
+
 async function testXmas() {
   try {
     await window.electronAPI.triggerXmas()
@@ -2180,6 +2287,12 @@ function copyHeartRateStyleUrl() {
 .connected { color: #4ec9b0; }
 .disconnected { color: var(--text-muted); }
 span.status-text { text-align: right; min-width: 50px; flex: none; }
+.festival-list { display: flex; flex-direction: column; gap: 6px; }
+.festival-item { display: flex; align-items: center; gap: 8px; }
+.festival-item .toggle-label { flex: 0 0 92px; }
+.festival-date { width: 78px; flex: 0 0 78px; }
+.festival-fire { flex: 0 0 auto; padding: 3px 8px; font-size: 11px; }
+.festival-kw { flex: 1; }
 .setting-row.vertical { flex-direction: column; align-items: stretch; gap: 6px; }
 .setting-row.vertical > span { flex: none; margin-right: 0; }
 .input.textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.5; font-family: inherit; }

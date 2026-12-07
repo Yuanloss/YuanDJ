@@ -1,10 +1,11 @@
 import { store } from '../store'
+import { getSecret } from '../secure-store'
 import type { SongItem, LyricLine } from '../../../shared/types/song'
 import { weapiRequest, eapiRequest } from '../../utils/netease-crypto'
 
 // 获取保存的 cookie
 function getSavedCookie(): Record<string, string> {
-  const cookie = store.get('netease_cookie')
+  const cookie = getSecret('netease_cookie')
   if (!cookie) return {}
   try {
     return JSON.parse(cookie)

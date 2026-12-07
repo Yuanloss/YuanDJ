@@ -369,8 +369,9 @@ export class LiveWS {
         continue
       }
 
-      // SC 醒目留言 - blivechat 自行处理
+      // SC 醒目留言：根据开关决定是否当作点歌指令
       if (cmd.startsWith('SUPER_CHAT_MESSAGE')) {
+        this.handleSuperChatMsg(body)
         continue
       }
 
@@ -395,6 +396,30 @@ export class LiveWS {
 
     if (uname === 'YuanDJ') return // 忽略自己的消息
 
+    this.handleRequestText(text, uname, uid)
+  }
+
+  /** SC 醒目留言点歌（需在设置里开启） */
+  private handleSuperChatMsg(body: any) {
+    const enabled = store.get('app_scRequestEnabled')
+    // 默认关闭：只有明确开启（true/1）才处理 SC 点歌
+    if (enabled !== 'true' && enabled !== '1') {
+      return
+    }
+    const data = body && body.data ? body.data : null
+    if (!data) return
+    const text = String(data.message || '').trim()
+    if (!text) return
+    const userInfo = data.user_info || {}
+    const uname = String(userInfo.uname || '')
+    const uid = Number(data.uid || 0)
+    if (!uname || uname === 'YuanDJ') return
+    this.onLog?.(`SC 醒目留言：${uname}：${text.slice(0, 40)}`)
+    this.handleRequestText(text, uname, uid)
+  }
+
+  /** 统一处理点歌文本：普通弹幕与 SC 醒目留言共用 */
+  private handleRequestText(text: string, uname: string, uid: number): void {
     const parsed = this.parseCommand(text)
     if (!parsed) return
 
@@ -463,6 +488,8 @@ export class LiveWS {
       // 点歌人信息写入
       song.requesterName = uname
       song.requesterUid = uid
+      // 保留原始指令文本，便于节日彩蛋按「弹幕里提到的节日词」触发
+      ;(song as any).requestText = text
 
       if (this.onSongRequest) {
         this.onSongRequest({ song, requesterName: uname, requesterUid: uid })

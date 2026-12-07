@@ -426,6 +426,13 @@ export function destroyDanmakuWindow() {
 }
 
 /** 让弹幕窗口对录屏/直播捕获隐身（跟随主窗口设置） */
+/** 把 SC 点歌开关状态同步给弹幕窗口 */
+export function sendScRequestToDanmakuWindow(enabled: boolean): void {
+  if (danmakuWin && !danmakuWin.isDestroyed()) {
+    try { danmakuWin.webContents.send('danmaku-window:sc-request', enabled) } catch { /* ignore */ }
+  }
+}
+
 export function setDanmakuWindowHideFromCapture(hide: boolean): void {
   if (!danmakuWin || danmakuWin.isDestroyed()) return
   try { danmakuWin.setContentProtection(hide) } catch (e) {

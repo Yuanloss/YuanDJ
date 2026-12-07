@@ -3,11 +3,12 @@ import { autoLogin } from '../services/auto-login'
 import { bilibiliAuth, getBilibiliCookieStr } from '../services/music/bilibili-video'
 import { neteaseAuth } from '../services/music/netease-auth'
 import { store } from '../services/store'
+import { getSecret } from '../services/secure-store'
 import { fetchWithTimeout } from '../utils/fetch'
 
 function getBilibiliState() {
   return {
-    bilibili: !!store.get('bilibili_cookie'),
+    bilibili: !!getSecret('bilibili_cookie'),
     bilibiliUname: store.get('bilibili_uname') || '',
     bilibiliFace: store.get('bilibili_face') || '',
     bilibiliUid: parseInt(store.get('bilibili_uid') || '0', 10)
@@ -16,7 +17,7 @@ function getBilibiliState() {
 
 function getNeteaseState() {
   return {
-    netease: !!store.get('netease_cookie'),
+    netease: !!getSecret('netease_cookie'),
     neteaseUname: store.get('netease_uname') || '',
     neteaseFace: store.get('netease_face') || '',
     neteaseUid: parseInt(store.get('netease_uid') || '0', 10)

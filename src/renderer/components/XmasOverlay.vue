@@ -52,11 +52,14 @@ watch(visible, (v) => {
 
 onMounted(() => {
   window.addEventListener('resize', measure)
-  off = window.electronAPI.onXmasShow(({ port, duration }) => {
+  off = window.electronAPI.onXmasShow(({ port, duration, scene, greeting }) => {
     if (!port) return
     hide()
     const dur = duration || 30
-    src.value = `http://127.0.0.1:${port}/xmas?once=1&dur=${dur}&t=${Date.now()}`
+    const qs = new URLSearchParams({ once: '1', dur: String(dur), t: String(Date.now()) })
+    if (scene) qs.set('scene', scene)
+    if (greeting) qs.set('greeting', greeting)
+    src.value = `http://127.0.0.1:${port}/xmas?${qs.toString()}`
     visible.value = true
     timer = setTimeout(hide, (dur + 1) * 1000)
   })

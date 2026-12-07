@@ -526,8 +526,8 @@ function dispatchHrMessage(data: any) {
 }
 
 /** 彩蛋：让所有 OBS 客户端播放圣诞树动画 */
-export function broadcastXmas(duration = 30) {
-  const msg = JSON.stringify({ type: 'xmas:show', duration })
+export function broadcastXmas(duration = 30, scene = 'tree', greeting = 'Merry Christmas') {
+  const msg = JSON.stringify({ type: 'xmas:show', duration, scene, greeting })
   for (const c of clients) {
     if (c.readyState === WebSocket.OPEN) {
       try { c.send(msg) } catch { /* ignore */ }

@@ -51,6 +51,10 @@ import ToastNotification from './components/settings/ToastNotification.vue'
 
 const router = useRouter()
 const settingsStore = useSettingsStore()
+// 弹幕窗口 / 其他入口改了 SC 点歌开关时，同步到设置页
+window.electronAPI.onScRequestChanged?.((enabled: boolean) => {
+  settingsStore.settings.scRequestEnabled = enabled
+})
 const authStore = useAuthStore()
 const playerStore = usePlayerStore()
 
