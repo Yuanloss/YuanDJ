@@ -26,7 +26,7 @@ export function getXmasPage(port: number): string {
   var badge = document.getElementById('badge')
   var W = 0, H = 0, DPR = 1
   var particles = [], snow = [], star = null, rockets = [], hearts = []
-  var raf = null, startTs = 0, durMs = 0, looping = false, running = false, rot = 0
+  var raf = null, startTs = 0, durMs = 0, looping = false, running = false, rot = 0, lastDraw = 0
 
   var params = new URLSearchParams(location.search)
   var once = params.get('once') === '1'
@@ -103,7 +103,7 @@ export function getXmasPage(port: number): string {
   }
 
   function resize() {
-    DPR = Math.min(2, window.devicePixelRatio || 1)
+    DPR = Math.min(1.25, window.devicePixelRatio || 1)
     W = canvas.clientWidth || window.innerWidth
     H = canvas.clientHeight || window.innerHeight
     canvas.width = Math.max(1, Math.round(W * DPR))
@@ -120,7 +120,7 @@ export function getXmasPage(port: number): string {
     var baseY = H * 0.97
     var topY = baseY - treeH
     var maxR = treeH * 0.34
-    var N = Math.min(2400, Math.max(900, Math.round(treeH * 2.4)))
+    var N = Math.min(1100, Math.max(420, Math.round(treeH * 1.2)))
     function rAt(t) { return maxR * Math.pow(t, 0.92) }
     for (var i = 0; i < N; i++) {
       var t = i / (N - 1)
@@ -136,7 +136,7 @@ export function getXmasPage(port: number): string {
         size: (gold ? 2.1 : 1.15) + Math.random() * 1.4
       })
     }
-    var G = 160
+    var G = 70
     for (var k = 0; k < G; k++) {
       var gt = 0.06 + (k / G) * 0.92
       particles.push({
@@ -161,7 +161,7 @@ export function getXmasPage(port: number): string {
   function addBurst(hue) {
     var cx = W * (0.18 + Math.random() * 0.64)
     var cy = H * (0.16 + Math.random() * 0.38)
-    var count = 130 + Math.floor(Math.random() * 50)
+    var count = 70 + Math.floor(Math.random() * 30)
     var baseHue = hue === undefined ? Math.random() * 360 : hue
     for (var i = 0; i < count; i++) {
       var a = Math.random() * Math.PI * 2
@@ -181,7 +181,7 @@ export function getXmasPage(port: number): string {
   /* ---------------- 场景 3：爱心 ---------------- */
   function buildHearts() {
     hearts = []
-    for (var i = 0; i < 46; i++) {
+    for (var i = 0; i < 30; i++) {
       hearts.push({
         x: Math.random() * W,
         y: H + Math.random() * H,
@@ -285,7 +285,7 @@ export function getXmasPage(port: number): string {
     if (now >= fxState.nextAt) {
       addBurst()
       if (Math.random() < 0.5) addBurst()
-      fxState.nextAt = now + 300 + Math.random() * 420
+      fxState.nextAt = now + 450 + Math.random() * 500
     }
     ctx.globalCompositeOperation = 'lighter'
     for (var j = particles.length - 1; j >= 0; j--) {
@@ -323,8 +323,6 @@ export function getXmasPage(port: number): string {
       ctx.save()
       ctx.translate(x, h.y)
       ctx.rotate(Math.sin(now * 0.0009 + h.ph) * 0.15)
-      ctx.shadowColor = 'rgba(255,120,190,' + (0.8 * alpha).toFixed(3) + ')'
-      ctx.shadowBlur = h.size * 1.6
       ctx.fillStyle = 'rgba(' + h.col[0] + ',' + h.col[1] + ',' + h.col[2] + ',' + (0.85 * alpha).toFixed(3) + ')'
       heartPath(0, 0, h.size * pulse)
       ctx.fill()
@@ -335,6 +333,9 @@ export function getXmasPage(port: number): string {
 
   function frame(now) {
     if (!running) return
+    // 限到约 30fps，降低 CPU 占用
+    if (now - lastDraw < 30) { raf = requestAnimationFrame(frame); return }
+    lastDraw = now
     var elapsed = now - startTs
     var fadeIn = Math.min(1, elapsed / 900)
     var fadeOut = 1

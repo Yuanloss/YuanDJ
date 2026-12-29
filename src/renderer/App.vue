@@ -24,6 +24,9 @@
     <!-- 关闭到托盘对话框 -->
     <CloseToTrayDialog v-if="showCloseTrayDialog" @result="handleCloseTrayResult" />
 
+    <!-- 更新完成后的「更新内容」弹窗 -->
+    <WhatsNewModal v-if="showWhatsNew" @close="closeWhatsNew" />
+
     <!-- 更新通知对话框 -->
     <UpdateNotificationDialog
       v-if="showUpdateDialog"
@@ -48,6 +51,7 @@ import { usePlayerStore } from './stores/player.store'
 import CloseToTrayDialog from './components/settings/CloseToTrayDialog.vue'
 import UpdateNotificationDialog from './components/settings/UpdateNotificationDialog.vue'
 import ToastNotification from './components/settings/ToastNotification.vue'
+import WhatsNewModal from './components/WhatsNewModal.vue'
 
 const router = useRouter()
 const settingsStore = useSettingsStore()
@@ -68,6 +72,21 @@ const seeThroughPlayer = computed(() =>
 const showCloseTrayDialog = ref(false)
 
 // 更新通知对话框
+// 更新完成后的「更新内容」弹窗（每个版本只在首次启动时弹一次）
+const showWhatsNew = ref(false)
+function maybeShowWhatsNew() {
+  try {
+    // 每个版本只弹一次：弹出时就记为已读，下次启动不再出现
+    if (localStorage.getItem('whatsNewSeen') !== __APP_VERSION__) {
+      localStorage.setItem('whatsNewSeen', __APP_VERSION__)
+      showWhatsNew.value = true
+    }
+  } catch {}
+}
+function closeWhatsNew() {
+  showWhatsNew.value = false
+}
+
 const showUpdateDialog = ref(false)
 const updateStatus = ref('')
 const updateVersion = ref('')
@@ -135,6 +154,8 @@ const appPhase = ref<AppPhase>('loading')
 // 登录阶段变化时通知主进程：登录界面关闭时无视 closeToTray 强制退出
 watch(appPhase, (phase) => {
   window.electronAPI.setLoginPhase(phase === 'login')
+  // 主界面就绪后弹一次「本次更新内容」
+  if (phase === 'ready') setTimeout(maybeShowWhatsNew, 700)
 })
 
 // 主界面就绪时的淡出控制

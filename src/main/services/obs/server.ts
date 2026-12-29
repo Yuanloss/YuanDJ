@@ -1,14 +1,16 @@
 // ---------- OBS 捕获 HTTP + WebSocket 服务器 ----------
 
 import http from 'http'
+import https from 'https'
 import { WebSocketServer, WebSocket } from 'ws'
 import { spawn, spawnSync, ChildProcess } from 'child_process'
 import { join, extname } from 'path'
 import { app } from 'electron'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, readFileSync, statSync, createReadStream } from 'fs'
 import { store } from '../store'
 import { getLyricPage } from './pages/lyric'
 import { getXmasPage } from './pages/xmas'
+import { getNowPlayingPage } from './pages/nowplaying'
 import { getQueuePage } from './pages/queue'
 import { getSongInfoPage } from './pages/songinfo'
 import { getStylePage } from './pages/style'
@@ -17,10 +19,26 @@ import { getHeartRateStylePage } from './pages/heart-rate-style'
 
 // ===== 类型 =====
 
+interface NowPlayingState {
+  title: string
+  artist: string
+  requester: string
+  source: string
+  playerType: string
+  songId: string
+  playUrl: string
+  currentTime: number
+  duration: number
+  playing: boolean
+  lyrics: Array<{ time: number; text: string; translation?: string }>
+  lyricIndex: number
+}
+
 interface ObsState {
   lyric: { text: string; translation: string }
   queue: { songs: Array<{ title: string; artist: string; requesterName?: string }>; currentIndex: number }
   songInfo: { title: string; artist: string; requester: string }
+  nowplaying: NowPlayingState
 }
 
 // ===== 运行时状态缓存 =====
@@ -29,6 +47,10 @@ const state: ObsState = {
   lyric: { text: '', translation: '' },
   queue: { songs: [], currentIndex: 0 },
   songInfo: { title: '', artist: '', requester: '' },
+  nowplaying: {
+    title: '', artist: '', requester: '', source: '', playerType: 'audio', songId: '',
+    playUrl: '', currentTime: 0, duration: 0, playing: false, lyrics: [], lyricIndex: 0
+  },
 }
 
 // ===== 服务器实例 =====
@@ -47,6 +69,7 @@ const pageMap: Record<string, string> = {
   '/songinfo': 'songinfo',
   '/heart-rate': 'heart-rate',
   '/xmas': 'xmas',
+  '/nowplaying': 'nowplaying',
 }
 
 function getPageKey(pathname: string): string {
@@ -63,6 +86,7 @@ function getPageHtml(page: string, port: number): string {
     case 'style':    return getStylePage(port)
     case 'heart-rate': return getHeartRatePage(port)
     case 'xmas':       return getXmasPage(port)
+    case 'nowplaying': return getNowPlayingPage(port)
     default: throw new Error('Unknown page: ' + page)
   }
 }
@@ -78,6 +102,9 @@ function getInitMessage(pathname: string): { type: string } & Record<string, unk
   }
   if (pathname === '/songinfo') {
     return { type: 'songinfo', ...state.songInfo }
+  }
+  if (pathname === '/nowplaying') {
+    return { type: 'nowplaying', ...state.nowplaying }
   }
   return null
 }
@@ -144,7 +171,7 @@ export async function startObsServer(): Promise<number> {
     }
 
     // 捕获页面 + 小工具页面 + 样式页面
-    const knownPages = ['/lyric', '/queue', '/songinfo', '/style', '/heart-rate', '/heart-rate-style', '/xmas']
+    const knownPages = ['/lyric', '/queue', '/songinfo', '/style', '/heart-rate', '/heart-rate-style', '/xmas', '/nowplaying']
     if (knownPages.includes(pathname)) {
       try {
         const pageKey = pathname.replace('/', '')
@@ -156,6 +183,13 @@ export async function startObsServer(): Promise<number> {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
         res.end('Internal Server Error')
       }
+      return
+    }
+
+
+    // 「当前播放」页面用的媒体代理：支持本地缓存文件 + B站/QQ音乐/网易云 带 Referer 的远程流，支持 Range
+    if (pathname === '/nowplaying/media') {
+      handleNowPlayingMedia(req, res)
       return
     }
 
@@ -314,6 +348,9 @@ export async function startObsServer(): Promise<number> {
             }
             if (requestedPage === 'songinfo' || !requestedPage) {
               ws.send(JSON.stringify({ type: 'songinfo', ...state.songInfo }))
+            }
+            if (requestedPage === 'nowplaying') {
+              ws.send(JSON.stringify({ type: 'nowplaying', ...state.nowplaying }))
             }
           } else if (msg.type === 'heart-rate:scan') {
             handleHeartRateScan(ws)
@@ -851,6 +888,73 @@ function getHeartRateStyle(): Record<string, unknown> | null {
   }
 }
 
+
+function handleNowPlayingMedia(req: any, res: any) {
+  const url = state.nowplaying.playUrl || ''
+  if (!url) { res.writeHead(404); res.end('no media'); return }
+
+  if (url.startsWith('file://')) {
+    let p = decodeURIComponent(url.replace(/^file:\/\//, ''))
+    if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1)
+    try {
+      const st = statSync(p)
+      const type = p.toLowerCase().endsWith('.mp4') ? 'video/mp4' : 'audio/mpeg'
+      const range = req.headers.range
+      if (range) {
+        const m = /bytes=(\d*)-(\d*)/.exec(String(range))
+        let start = m && m[1] ? parseInt(m[1], 10) : 0
+        let end = m && m[2] ? parseInt(m[2], 10) : st.size - 1
+        if (end >= st.size) end = st.size - 1
+        res.writeHead(206, {
+          'Content-Type': type,
+          'Content-Range': `bytes ${start}-${end}/${st.size}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': String(end - start + 1)
+        })
+        createReadStream(p, { start, end }).pipe(res)
+      } else {
+        res.writeHead(200, { 'Content-Type': type, 'Content-Length': String(st.size), 'Accept-Ranges': 'bytes' })
+        createReadStream(p).pipe(res)
+      }
+    } catch {
+      res.writeHead(404); res.end('not found')
+    }
+    return
+  }
+
+  if (!/^https?:\/\//.test(url)) { res.writeHead(404); res.end('bad url'); return }
+
+  try {
+    const u = new URL(url)
+    const headers: Record<string, string> = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+      'Accept': '*/*'
+    }
+    if (/bilivideo|bilibili|hdslb/.test(u.hostname)) headers.Referer = 'https://www.bilibili.com/'
+    else if (/qqmusic|qq\.com|y\.qq/.test(u.hostname)) headers.Referer = 'https://y.qq.com/'
+    else if (/126\.net|163\.com/.test(u.hostname)) headers.Referer = 'https://music.163.com/'
+    if (req.headers.range) headers.Range = String(req.headers.range)
+
+    const mod: any = u.protocol === 'https:' ? https : http
+    const upReq = mod.request(u, { method: 'GET', headers }, (upRes: any) => {
+      res.writeHead(upRes.statusCode || 502, {
+        'Content-Type': upRes.headers['content-type'] || 'application/octet-stream',
+        'Content-Length': upRes.headers['content-length'] || '',
+        'Accept-Ranges': 'bytes',
+        'Content-Range': upRes.headers['content-range'] || '',
+        'Cache-Control': 'no-store'
+      })
+      upRes.pipe(res)
+    })
+    upReq.on('error', () => { try { res.writeHead(502); res.end() } catch { /* ignore */ } })
+    upReq.setTimeout(20000, () => upReq.destroy())
+    req.on('close', () => upReq.destroy())
+    upReq.end()
+  } catch {
+    res.writeHead(502); res.end('proxy error')
+  }
+}
+
 export function broadcastObsData(type: string, data: any): void {
   if (!wss) return
 
@@ -874,6 +978,9 @@ export function broadcastObsData(type: string, data: any): void {
         artist: data.artist ?? state.songInfo.artist,
         requester: data.requester ?? state.songInfo.requester,
       }
+      break
+    case 'nowplaying':
+      state.nowplaying = Object.assign({}, state.nowplaying, data)
       break
     case 'style':
       // 样式不缓存到 state，按页面分别存储到 store

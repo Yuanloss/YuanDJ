@@ -31,7 +31,8 @@ export const FESTIVALS: FestivalDef[] = [
     keywords: ['圣诞', '聖誕', 'christmas', 'xmas', 'merry', 'noel', 'クリスマス', 'jingle bells', 'last christmas'],
     greeting: 'Merry Christmas',
     scene: 'tree',
-    defaultEnabled: true
+    defaultEnabled: true,
+    defaultDate: '12-25'
   },
   {
     id: 'newyear',
@@ -43,7 +44,8 @@ export const FESTIVALS: FestivalDef[] = [
     ],
     greeting: 'Happy New Year',
     scene: 'fireworks',
-    defaultEnabled: true
+    defaultEnabled: true,
+    defaultDate: '01-01'
   },
   {
     id: 'halloween',
@@ -52,7 +54,8 @@ export const FESTIVALS: FestivalDef[] = [
     keywords: ['万圣', '萬聖', 'halloween', 'pumpkin', 'trick or treat', '南瓜灯'],
     greeting: 'Happy Halloween',
     scene: 'fireworks',
-    defaultEnabled: true
+    defaultEnabled: true,
+    defaultDate: '10-31'
   },
   {
     id: 'birthday',

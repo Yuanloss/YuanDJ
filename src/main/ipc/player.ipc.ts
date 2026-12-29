@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import { playlistManager } from '../services/player/playlist-manager'
 import { neteaseApi } from '../services/music/netease-api'
 import { bilibiliAuth } from '../services/music/bilibili-video'
+import { qqMusicApi } from '../services/music/qqmusic-api'
 import { audioCache } from '../services/player/audio-cache'
 import { store } from '../services/store'
 import { triggerFestival } from '../services/xmas'
@@ -35,6 +36,33 @@ async function fetchSongUrl(song: SongItem): Promise<boolean> {
       song.playUrlExpire = Date.now() + 3600 * 1000
       return true
     }
+  } else if (song.source === 'qq') {
+    const url = await qqMusicApi.getPlayUrl(song.sourceId, song.qqMediaMid)
+    if (url) {
+      song.playUrl = url
+      song.playUrlExpire = Date.now() + 3600 * 1000
+      return true
+    }
+    // 没有 QQ音乐绿钻 → 用网易云同名歌曲兜底
+    try {
+      const vip = await neteaseApi.getVipStatus()
+      if (vip.loggedIn && vip.vip) {
+        const fb = await neteaseApi.searchFallback(song.title, song.artist)
+        if (fb) {
+          const nu = await neteaseApi.getPlayUrl(fb.sourceId)
+          if (nu) {
+            console.log(`[PlayerIPC] QQ音乐《${song.title}》无播放权限，改用网易云同名歌曲播放`)
+            song.playUrl = nu
+            song.playUrlExpire = Date.now() + 3600 * 1000
+            ;(song as any).fallbackNote = '网易云'
+            return true
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[PlayerIPC] QQ 无权限时网易云兜底失败:', (e as Error).message)
+    }
+    return false
   } else if (song.source === 'bilibili') {
     let cid = song.cid || 0
     if (cid === 0) {
@@ -283,6 +311,12 @@ export async function sendPlayEvent(win: BrowserWindow, song: SongItem): Promise
 
     if (!hasUrl && song.source === 'netease') {
       hasUrl = await fetchSongUrl(song)
+    } else if (!hasUrl && song.source === 'qq') {
+      hasUrl = await fetchSongUrl(song)
+      if (!hasUrl) {
+        console.warn(`[PlayerIPC] QQ音乐 "${song.title}" 未取到播放地址（可能非会员 / 版权受限）`)
+        win.webContents.send('log:add', `QQ 音乐《${song.title}》无法播放：该账号不是 QQ 音乐绿钻会员，或歌曲受版权限制，已跳过`)
+      }
     } else if (!hasUrl && song.source === 'bilibili') {
       // B站视频：更激进的重试策略（最多 3 次，延迟递增）
       let retries = 0
@@ -305,11 +339,11 @@ export async function sendPlayEvent(win: BrowserWindow, song: SongItem): Promise
 
   // URL 获取失败：不发送播放事件
   if (!hasUrl) {
-    console.error(`[PlayerIPC] ${song.source === 'bilibili' ? 'B站视频' : '网易云音乐'} "${song.title}" URL获取失败，跳过`)
+    console.error(`[PlayerIPC] ${song.source === 'bilibili' ? 'B站视频' : song.source === 'qq' ? 'QQ音乐' : '网易云音乐'} "${song.title}" URL获取失败，跳过`)
     return false
   }
 
-  // 获取歌词（netease，即使缓存命中也需要）
+  // 获取歌词（netease / QQ音乐，即使缓存命中也需要）
   if (song.source === 'netease') {
     try {
       const lyric = await neteaseApi.getLyric(song.sourceId)
@@ -318,6 +352,15 @@ export async function sendPlayEvent(win: BrowserWindow, song: SongItem): Promise
       }
     } catch (e) {
       console.error('[PlayerIPC] 获取歌词失败:', (e as Error).message)
+    }
+  } else if (song.source === 'qq') {
+    try {
+      const lyric = await qqMusicApi.getLyric(song.sourceId)
+      if (lyric.length > 0) {
+        win.webContents.send('player:lyric-update', lyric)
+      }
+    } catch (e) {
+      console.error('[PlayerIPC] 获取QQ音乐歌词失败:', (e as Error).message)
     }
   }
 
@@ -334,7 +377,7 @@ export async function sendPlayEvent(win: BrowserWindow, song: SongItem): Promise
   })
 
   // 日志：播放信息
-  const srcTag = song.source === 'bilibili' ? '[B站]' : '[网易云]'
+  const srcTag = song.source === 'bilibili' ? '[B站]' : song.source === 'qq' ? '[QQ音乐]' : '[网易云]'
   const requester = song.requesterName ? ` ${song.requesterName} 点播` : ''
   const cacheTag = song.playUrl?.startsWith('file://') ? ' [本地缓存]' : ''
   const mvAudioTag = useMvAudio ? ' [MV音频]' : ''

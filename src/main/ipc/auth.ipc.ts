@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import { autoLogin } from '../services/auto-login'
 import { bilibiliAuth, getBilibiliCookieStr } from '../services/music/bilibili-video'
 import { neteaseAuth } from '../services/music/netease-auth'
+import { qqMusicApi, saveQqSession, clearQqSession } from '../services/music/qqmusic-api'
 import { store } from '../services/store'
 import { getSecret } from '../services/secure-store'
 import { fetchWithTimeout } from '../utils/fetch'
@@ -37,6 +38,75 @@ function extractBiliJct(cookieStr: string): string {
     }
   }
   return ''
+}
+
+
+// ========== QQ 音乐登录（内嵌窗口，抓网页 cookie） ==========
+let qqLoginWin: BrowserWindow | null = null
+
+export function registerQqIpc(mainWindow: BrowserWindow) {
+  ipcMain.handle('qq:status', () => qqMusicApi.status())
+
+  ipcMain.handle('qq:logout', () => {
+    clearQqSession()
+    if (!mainWindow.isDestroyed()) mainWindow.webContents.send('qq-login-changed', qqMusicApi.status())
+    return { success: true }
+  })
+
+  ipcMain.handle('qq:login', async () => {
+    if (qqLoginWin && !qqLoginWin.isDestroyed()) {
+      qqLoginWin.show()
+      qqLoginWin.focus()
+      return { success: false, pending: true }
+    }
+    return await new Promise((resolve) => {
+      const win = new BrowserWindow({
+        width: 1020,
+        height: 780,
+        title: '登录 QQ 音乐（关闭窗口可取消）',
+        parent: mainWindow,
+        autoHideMenuBar: true,
+        webPreferences: { partition: 'persist:qqmusic' }
+      })
+      qqLoginWin = win
+      win.loadURL('https://y.qq.com/')
+      let done = false
+
+      const finish = (result: any) => {
+        if (done) return
+        done = true
+        if (timer) clearInterval(timer)
+        if (qqLoginWin === win) qqLoginWin = null
+        resolve(result)
+        if (!win.isDestroyed()) win.close()
+      }
+
+      const timer = setInterval(async () => {
+        if (win.isDestroyed()) return
+        try {
+          const cookies = await win.webContents.session.cookies.get({})
+          const qqCookies = cookies.filter((c) => (c.domain || '').includes('qq.com'))
+          const map: Record<string, string> = {}
+          for (const c of qqCookies) map[c.name] = c.value
+          const keyst = map.qm_keyst || map.qqmusic_key || ''
+          const uinRaw = map.uin || map.p_uin || map.wxuin || ''
+          if (keyst && uinRaw) {
+            const uin = String(parseInt(String(uinRaw).replace(/^o/, ''), 10) || uinRaw)
+            saveQqSession({
+              uin,
+              keyst,
+              cookie: qqCookies.map((c) => `${c.name}=${c.value}`).join('; ')
+            })
+            if (!mainWindow.isDestroyed()) mainWindow.webContents.send('qq-login-changed', qqMusicApi.status())
+            finish({ success: true, uin })
+          }
+        } catch { /* ignore */ }
+      }, 1200)
+
+      setTimeout(() => finish({ success: false, timeout: true }), 5 * 60 * 1000)
+      win.on('closed', () => finish({ success: false, cancelled: true }))
+    })
+  })
 }
 
 export function registerAuthIpc(mainWindow: BrowserWindow) {

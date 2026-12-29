@@ -24,19 +24,13 @@
     </button>
     <button
       class="pt-btn"
-      :class="{ active: playerStore.focusMode }"
-      :title="playerStore.focusMode ? '恢复完整界面' : '只显示视频/歌词（保留底部控制栏）'"
-      @click="toggleFocus"
+      :class="{ active: playerStore.pipMode }"
+      :title="playerStore.pipMode ? '返回原页面' : '画中画：把窗口缩小成小窗'"
+      @click="togglePip"
     >
-      <svg v-if="!playerStore.focusMode" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-        <path d="M16 3h3a2 2 0 0 1 2 2v3" />
-        <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
-        <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-      </svg>
-      <svg v-else width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <path d="M9 3v18M3 9h6" />
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
       </svg>
     </button>
   </div>
@@ -71,14 +65,12 @@ async function togglePin() {
   await applyAlwaysOnTop(next)
 }
 
-/** 只显示视频/歌词；退出精简时如果正因置顶而精简，一并取消置顶 */
-async function toggleFocus() {
-  const next = !playerStore.focusMode
-  playerStore.focusMode = next
-  if (!next && playerStore.pinTop) {
-    playerStore.pinTop = false
-    await applyAlwaysOnTop(false)
-  }
+/** 画中画：主窗口缩成小窗（再点一次返回） */
+async function togglePip() {
+  try {
+    const r = await window.electronAPI.pipToggle()
+    playerStore.pipMode = !!r?.open
+  } catch {}
 }
 
 // 标题栏自带置顶按钮也能开关，保持一致

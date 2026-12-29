@@ -37,6 +37,12 @@
             <span>网易云: {{ authStore.authState.netease ? authStore.authState.neteaseUname : '未登录' }}</span>
             <button class="btn" @click="logoutNetease" v-if="authStore.authState.netease">退出登录</button>
           </div>
+          <div class="setting-row">
+            <span>QQ音乐: {{ qqStatus.loggedIn ? ('已登录 ' + qqStatus.uin) : '未登录' }}</span>
+            <button class="btn" @click="loginQq" v-if="!qqStatus.loggedIn">登录 QQ 音乐</button>
+            <button class="btn" @click="logoutQq" v-else>退出登录</button>
+          </div>
+          <p class="section-desc">点歌时优先使用网易云；网易云未登录或非会员时自动改用 QQ 音乐（需先在此登录 QQ 音乐）。</p>
         </div>
 
         <!-- 窗口及外观 -->
@@ -69,6 +75,14 @@
               <span class="toggle-text">{{ isResizable ? '可调整' : '已固定' }}</span>
             </label>
           </div>
+          <div class="setting-row">
+            <span>硬件视频解码（重启生效）</span>
+            <label class="toggle-label">
+              <input type="checkbox" :checked="settingsStore.settings.hwVideoDecode" @change="settingsStore.settings.hwVideoDecode = !settingsStore.settings.hwVideoDecode" />
+              <span class="toggle-text">{{ settingsStore.settings.hwVideoDecode ? '已开启' : '已关闭' }}</span>
+            </label>
+          </div>
+          <p class="section-desc">开启后播放 B站视频会使用 GPU 解码，CPU 占用更低；若个别视频黑屏/花屏，可关闭后重启软件。</p>
           <div class="setting-row">
             <span>对录屏 / 直播隐身</span>
             <label class="toggle-label">
@@ -105,9 +119,9 @@
             </div>
           </div>
           <p class="section-desc">
-            点歌 / BV 命中「圣诞、圣诞节、Christmas、Merry、Noel、Jingle Bells、Last Christmas」等关键词时，
-            在播放区域（歌词/视频框）内播放节日动画，不会挡住侧栏。默认可按节日月份生效、每天最多 3 次；
-            手动测试不受限制。OBS 里添加浏览器源 http://localhost:4680/xmas 可同步显示。
+            点歌 / BV 命中对应节日关键词时，在播放区域（歌词/视频框）内播放节日动画，不会挡住侧栏。
+            默认按固定日期触发：圣诞 12-25、新年 01-01、万圣节 10-31、生日 07-19（可在下方改成别的日期，留空则退回按月份）。
+            每天最多触发 3 次；手动测试不受限制。OBS 里添加浏览器源 http://localhost:4680/xmas 可同步显示。
           </p>
           <div class="setting-row vertical">
             <span>节日彩蛋（可调整启用与关键词）</span>
@@ -121,7 +135,7 @@
                   class="input festival-date"
                   :value="festivalDate(f.id)"
                   placeholder="日期 MM-DD"
-                  title="固定日期（留空=按月份触发）"
+                  title="固定日期 MM-DD（默认已填：圣诞 12-25 / 新年 01-01 / 万圣 10-31 / 生日 07-19，留空=按月份触发）"
                   @change="setFestivalDate(f.id, $event)"
                 />
                 <input
@@ -234,6 +248,15 @@
         <!-- 点歌规则 -->
         <div id="section-song-request" class="section">
           <h3>点歌规则</h3>
+          <div class="setting-row">
+            <span>点歌音源</span>
+            <div class="source-pick">
+              <button class="btn" :class="{ active: settingsStore.settings.musicSourcePreference === 'auto' }" @click="settingsStore.settings.musicSourcePreference = 'auto'">自动</button>
+              <button class="btn" :class="{ active: settingsStore.settings.musicSourcePreference === 'netease' }" @click="settingsStore.settings.musicSourcePreference = 'netease'">网易云</button>
+              <button class="btn" :class="{ active: settingsStore.settings.musicSourcePreference === 'qq' }" @click="settingsStore.settings.musicSourcePreference = 'qq'">QQ音乐</button>
+            </div>
+          </div>
+          <p class="section-desc">自动：网易云已登录且是会员时用网易云；未登录或非会员时用 QQ 音乐（需在「帐号」登录 QQ 音乐）。搜不到会自动回退另一家。</p>
           <div class="setting-row">
             <span>同用户间隔(秒)</span>
             <input v-model.number="settingsStore.settings.userCooldown" type="number" class="input" />
@@ -849,6 +872,14 @@
           </div>
           <template v-if="settingsStore.settings.obsOverlayEnabled">
             <div class="setting-row">
+              <span>「当前播放」页面播放声音</span>
+              <label class="toggle-label">
+                <input type="checkbox" v-model="settingsStore.settings.obsNowPlayingSound" />
+                <span class="toggle-text">{{ settingsStore.settings.obsNowPlayingSound ? '已开启' : '已关闭（默认）' }}</span>
+              </label>
+            </div>
+            <p class="section-desc">默认静音，不会和窗口捕获的音频叠在一起；需要 /nowplaying 页面自己出声时再开启。</p>
+            <div class="setting-row">
               <span>样式设置地址</span>
               <div class="path-row">
                 <input :value="obsPort > 0 ? `http://localhost:${obsPort}/style` : ''" readonly class="input input-path" style="max-width: 249px" placeholder="http://localhost:4680/style" />
@@ -880,8 +911,16 @@
                 <button class="btn" @click="copyObsUrl('songinfo')">复制</button>
               </div>
             </div>
+            <div class="setting-row">
+              <span>当前播放（歌词或视频）</span>
+              <div class="path-row">
+                <input :value="obsPort > 0 ? `http://localhost:${obsPort}/nowplaying` : ''" readonly class="input input-path" placeholder="http://localhost:4680/nowplaying" />
+                <button class="btn" @click="copyObsUrl('nowplaying')">复制</button>
+              </div>
+            </div>
             <p class="section-desc">
-              将歌词/队列/歌曲地址粘贴到 OBS「浏览器」源即可实时捕获。
+              将歌词/队列/歌曲地址粘贴到 OBS「浏览器」源即可实时捕获。<br/>
+              「当前播放」一个地址同时显示正在播放的内容：B站视频/视频播放时显示画面，音频时显示同步歌词。
             </p>
           </template>
         </div>
@@ -1096,6 +1135,10 @@
             </div>
           </div>
           <div class="setting-row">
+            <span>本次更新</span>
+            <button class="btn" @click="showWhatsNew = true">查看本次更新内容</button>
+          </div>
+          <div class="setting-row">
             <span>开发工具</span>
             <button class="btn dev-btn" @click="openDevTools">开发者工具</button>
           </div>
@@ -1116,6 +1159,9 @@
     </div>
   </div>
 
+  <!-- 本次更新内容弹窗 -->
+  <WhatsNewModal v-if="showWhatsNew" @close="showWhatsNew = false" />
+
   <!-- 重置数据确认弹窗 -->
   <ConfirmDialog
     v-if="showResetConfirm"
@@ -1135,6 +1181,7 @@ import { useDanmakuStore } from '../../stores/danmaku.store'
 import ColorPicker from './ColorPicker.vue'
 import { FESTIVALS, parseFestivalConfig, serializeFestivalConfig, resolveFestival } from '@shared/constants/festival'
 import ConfirmDialog from './ConfirmDialog.vue'
+import WhatsNewModal from '../WhatsNewModal.vue'
 import CustomSelect from './CustomSelect.vue'
 import defaultDanmakuCss from '../../assets/styles/danmaku.css?raw'
 
@@ -1361,7 +1408,22 @@ function onBodyScroll() {
   }
 }
 
+const qqStatus = ref<{ loggedIn: boolean; uin: string }>({ loggedIn: false, uin: '' })
+async function refreshQqStatus() {
+  try { qqStatus.value = await window.electronAPI.qqStatus() } catch {}
+}
+async function loginQq() {
+  try {
+    await window.electronAPI.qqLogin()
+    await refreshQqStatus()
+  } catch (e) { console.warn('QQ 音乐登录失败:', (e as Error).message) }
+}
+async function logoutQq() {
+  try { await window.electronAPI.qqLogout(); await refreshQqStatus() } catch {}
+}
+
 onMounted(async () => {
+  refreshQqStatus()
   // 初始化自定义 CSS：如果为空，使用 danmaku.css 作为默认可编辑文本
   if (!settingsStore.settings.customDanmakuCss) {
     settingsStore.settings.customDanmakuCss = defaultDanmakuCss
@@ -1753,6 +1815,7 @@ function resetDanmakuCss() {
 }
 
 const showResetConfirm = ref(false)
+const showWhatsNew = ref(false)
 
 function resetAllData() {
   showResetConfirm.value = true
@@ -2458,4 +2521,6 @@ span.status-text { text-align: right; min-width: 50px; flex: none; }
 .type-video { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
 .type-mv { background: rgba(155, 89, 182, 0.15); color: #9b59b6; }
 .type-audio { background: rgba(46, 204, 113, 0.15); color: #2ecc71; }
+.source-pick { display: flex; gap: 4px; }
+.source-pick .btn.active { background: var(--accent); color: #fff; }
 </style>

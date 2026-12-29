@@ -3,6 +3,7 @@ import { playlistManager } from '../services/player/playlist-manager'
 import { neteaseApi } from '../services/music/netease-api'
 import { bilibiliAuth } from '../services/music/bilibili-video'
 import { store } from '../services/store'
+import { searchPreferred } from '../services/music/music-router'
 import { sendPlayEvent, prefetchNextSongs, isMvModeEnabled, prepareMvForSong } from './player.ipc'
 import { checkRequestAllowed, checkBlacklisted } from '../services/request-policy'
 
@@ -209,7 +210,7 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
   ipcMain.handle('idle-playlist:queue-start', () => playlistManager.getIdleQueueStartIndex())
 
   /** 按单一源刷新空闲歌单（启动/切换歌单ID时触发，源切换不触发） */
-  ipcMain.handle('idle-playlist:refresh-single', async (_, source: 'netease' | 'bilibili', id: string, force: boolean) => {
+  ipcMain.handle('idle-playlist:refresh-single', async (_, source: 'netease' | 'bilibili' | 'qq', id: string, force: boolean) => {
     const isCooling = !force && store.isRefreshCooling(source, id)
     if (isCooling) {
       // 如果当前队列为空（缓存加载失败），则执行本地随机填充
@@ -251,7 +252,7 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
 
   /** 根据缓存加载空闲歌单到队列（切源专用，零API调用）。
    *  返回 success: false 表示缓存无效或 idleList 为空，调用方应回退到 API 刷新。 */
-  ipcMain.handle('idle-playlist:load-from-cache', async (_, source: 'netease' | 'bilibili', id: string) => {
+  ipcMain.handle('idle-playlist:load-from-cache', async (_, source: 'netease' | 'bilibili' | 'qq', id: string) => {
     const cached = store.getPlaylistCache(source, id)
     if (!cached || cached.songIds.length === 0) return { success: false, reason: 'no_cache' }
     const ok = playlistManager.setIdleListFromCache(cached.songIds, {
@@ -267,13 +268,13 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
   })
 
   /** 获取歌单缓存信息（用于前置UI展示） */
-  ipcMain.handle('idle-playlist:cache-info', (_, source: 'netease' | 'bilibili', id: string) => {
+  ipcMain.handle('idle-playlist:cache-info', (_, source: 'netease' | 'bilibili' | 'qq', id: string) => {
     const entry = store.getPlaylistCache(source, id)
     return entry ? { name: entry.name, songCount: entry.songIds.length, cached: true } : { cached: false }
   })
 
   /** 仅缓存歌单数据，不更新队列（启动时预加载另一个源） */
-  ipcMain.handle('idle-playlist:cache-only', async (_, source: 'netease' | 'bilibili', id: string) => {
+  ipcMain.handle('idle-playlist:cache-only', async (_, source: 'netease' | 'bilibili' | 'qq', id: string) => {
     if (!id || store.isRefreshCooling(source, id)) return { success: false }
     try {
       await playlistManager.refreshSingleSource(source, id, false, true)
@@ -303,8 +304,8 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
       const song = await neteaseApi.getSongById(idMatch[1])
       if (song) return song
     }
-    // 否则按歌名搜索
-    return neteaseApi.searchByKeyword(keyword)
+    // 否则按歌名搜索（按会员状态在网易云 / QQ音乐之间路由）
+    return searchPreferred(keyword)
   })
 
   // idleQueueSize 设置
@@ -317,7 +318,7 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
   // lastIdleSource 设置
   ipcMain.handle('settings:get-last-idle-source', () => store.getLastIdleSource())
   ipcMain.handle('settings:set-last-idle-source', (_, source: string) => {
-    store.setLastIdleSource(source as 'netease' | 'bilibili')
+    store.setLastIdleSource(source as 'netease' | 'bilibili' | 'qq')
     return { success: true }
   })
 }

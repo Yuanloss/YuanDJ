@@ -65,12 +65,22 @@ import { destroyDanmakuWindow, registerDanmakuFixShortcutFromStore, unregisterDa
 import { createTray, destroyTray } from '../src/main/services/tray'
 import { initUpdater } from '../src/main/services/updater'
 
-// 修复 ffmpeg 视频解码兼容性问题（B站某些视频像素格式不受 Chromium GPU 解码支持）
-// 仅禁用硬件视频解码，保留 GPU 渲染和合成（否则 video autoplay 会失败）
-app.commandLine.appendSwitch('disable-accelerated-video-decode')
+// 硬件视频解码：默认开启（性能优化）。个别机器/B站视频若出现黑屏，可在设置里关掉（重启生效）
+function readSettingFlag(key: string, fallback: boolean): boolean {
+  try {
+    const j = JSON.parse(readFileSync(join(userDataDir, 'app-data.json'), 'utf-8'))
+    const v = j?.settings?.[`app_${key}`]
+    if (v === 'true') return true
+    if (v === 'false') return false
+  } catch { /* ignore */ }
+  return fallback
+}
+if (!readSettingFlag('hwVideoDecode', true)) {
+  app.commandLine.appendSwitch('disable-accelerated-video-decode')
+  app.commandLine.appendSwitch('disable-accelerated-video-encode')
+}
 // 允许彩蛋配乐 / 提示音在无用户手势时自动播放
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
-app.commandLine.appendSwitch('disable-accelerated-video-encode')
 
 process.env.DIST = join(__dirname, '../dist')
 process.env.PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST, '../public')

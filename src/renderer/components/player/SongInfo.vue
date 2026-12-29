@@ -8,7 +8,7 @@
           {{ playerStore.currentSong.source === 'bilibili' ? 'BV' : 'ID' }}: {{ playerStore.currentSong.sourceId }}
         </span>
         <span class="source-tag" :class="playerStore.currentSong.source">
-          {{ playerStore.currentSong.source === 'bilibili' ? 'B站视频' : '网易云' }}
+          {{ playerStore.currentSong.source === 'bilibili' ? 'B站视频' : playerStore.currentSong.source === 'qq' ? 'QQ音乐' : '网易云' }}
         </span>
       </div>
       <div class="song-requester">点歌人: {{ playerStore.currentSong.requesterName || '空闲播放' }}</div>

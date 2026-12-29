@@ -8,6 +8,9 @@ export interface AppSettings {
   lyricKaraoke: boolean // 歌词逐字高亮
   lyricTwoLine: boolean // 歌词双行对照（当前行 + 下一行）
   festivalEggs: string // 节日彩蛋配置（JSON）
+  hwVideoDecode: boolean // 硬件视频解码（默认开启，重启生效）
+  obsNowPlayingSound: boolean // 「当前播放」OBS 页面是否播放声音（默认关闭）
+  musicSourcePreference: 'auto' | 'netease' | 'qq' // 点歌音源偏好
   maxQueueSize: number
   theme: 'dark' | 'light'
   accentColor: string
@@ -23,7 +26,8 @@ export interface AppSettings {
   volume: number
   neteasePlaylistId: string
   bilibiliFavUrl: string
-  lastIdleSource: 'netease' | 'bilibili'
+  lastIdleSource: 'netease' | 'bilibili' | 'qq' | 'qq'
+  qqPlaylistId: string
   idleQueueSize: number
   splitterLeft: number
   splitterUpper: number

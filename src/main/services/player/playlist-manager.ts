@@ -1,12 +1,13 @@
 import type { SongItem } from '../../../shared/types/song'
 import { store } from '../store'
 import { neteaseApi } from '../music/netease-api'
+import { qqMusicApi } from '../music/qqmusic-api'
 import { bilibiliAuth } from '../music/bilibili-video'
 
 interface IdlePlaylistInfo {
   name: string
   owner: string
-  source: 'netease' | 'bilibili'
+  source: 'netease' | 'bilibili' | 'qq'
 }
 
 interface RefreshResult {
@@ -369,7 +370,7 @@ class PlaylistManager {
    * - Netease → 全部 stub 进池子，idleList 清空（按需水合）
    * - Bilibili → 全部歌曲进 idleList（已含完整信息）
    */
-  private setAllSongs(source: 'netease' | 'bilibili', allSongs: SongItem[]): void {
+  private setAllSongs(source: 'netease' | 'bilibili' | 'qq', allSongs: SongItem[]): void {
     if (source === 'netease') {
       this.stubPool = allSongs
       this.consumedPoolIds.clear()
@@ -502,7 +503,7 @@ class PlaylistManager {
     store.setCacheItem(hydrated.id, hydrated)
   }
 
-  private savePlaylistCache(source: 'netease' | 'bilibili', id: string, name: string, explicitSongIds?: string[]): void {
+  private savePlaylistCache(source: 'netease' | 'bilibili' | 'qq', id: string, name: string, explicitSongIds?: string[]): void {
     // 优先使用传入的显式 ID（cacheOnly 场景），否则 Netease 用池子，Bilibili 用 idleList
     const allSongIds = explicitSongIds
       ? explicitSongIds
@@ -540,11 +541,11 @@ class PlaylistManager {
    *   3. 相同 → 不做任何改变（unchanged=true）
    *   4. 不同 → 更新缓存 → 移除旧空闲歌 → 重新随机 → 重建 idleList/idleQueue
    *
-   * @param source  来源 'netease' | 'bilibili'
+   * @param source  来源 'netease' | 'bilibili' | 'qq'
    * @param id      歌单/收藏夹 ID
    * @param force   是否强制刷新（跳过冷却）
    */
-  async refreshSingleSource(source: 'netease' | 'bilibili', id: string, force = false, cacheOnly = false): Promise<RefreshResult> {
+  async refreshSingleSource(source: 'netease' | 'bilibili' | 'qq', id: string, force = false, cacheOnly = false): Promise<RefreshResult> {
     const allSongs: SongItem[] = []
     let songIds: string[] = []
     let playlistName = ''
@@ -590,6 +591,12 @@ class PlaylistManager {
           playlistName = favName || `B站收藏夹 ${fid}`
           if (!cacheOnly) this.idlePlaylistInfo = { name: playlistName, owner: '', source: 'bilibili' }
         }
+      } else if (source === 'qq' && id) {
+        const result = await qqMusicApi.getPlaylist(id)
+        allSongs.push(...result.songs)
+        songIds = result.songs.map(s => s.id)
+        playlistName = result.name || `QQ音乐歌单 ${id}`
+        if (!cacheOnly) this.idlePlaylistInfo = { name: playlistName, owner: '', source: 'qq' }
       }
     } catch (e) {
       console.error(`[PlaylistManager] 获取${source}歌单失败:`, (e as Error).message)

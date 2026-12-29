@@ -30,6 +30,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   playerSeek: (time: number) => ipcRenderer.invoke('player:seek', time),
   playerNext: () => ipcRenderer.invoke('player:next'),
   playerPrev: () => ipcRenderer.invoke('player:prev'),
+  pipToggle: () => ipcRenderer.invoke('pip:toggle'),
+  pipStatus: () => ipcRenderer.invoke('pip:status'),
+  onPipState: (cb: (s: { open: boolean }) => void) => {
+    const handler = (_e: unknown, s: { open: boolean }) => cb(s)
+    ipcRenderer.on('pip:state', handler)
+    return () => ipcRenderer.removeListener('pip:state', handler)
+  },
   onXmasShow: (cb: (data: { port: number; duration: number; scene?: string; greeting?: string }) => void) => {
     const handler = (_: unknown, d: { port: number; duration: number; scene?: string; greeting?: string }) => cb(d)
     ipcRenderer.on('xmas:show', handler)
@@ -92,13 +99,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getIdleQueueStartIndex: () => ipcRenderer.invoke('idle-playlist:queue-start'),
   refreshIdlePlaylist: (neteaseId: string, bilibiliId: string) =>
     ipcRenderer.invoke('idle-playlist:refresh', neteaseId, bilibiliId),
-  refreshIdlePlaylistSingle: (source: 'netease' | 'bilibili', id: string, force: boolean) =>
+  refreshIdlePlaylistSingle: (source: 'netease' | 'bilibili' | 'qq', id: string, force: boolean) =>
     ipcRenderer.invoke('idle-playlist:refresh-single', source, id, force),
-  getIdlePlaylistCacheInfo: (source: 'netease' | 'bilibili', id: string) =>
+  getIdlePlaylistCacheInfo: (source: 'netease' | 'bilibili' | 'qq', id: string) =>
     ipcRenderer.invoke('idle-playlist:cache-info', source, id),
-  loadIdlePlaylistFromCache: (source: 'netease' | 'bilibili', id: string) =>
+  loadIdlePlaylistFromCache: (source: 'netease' | 'bilibili' | 'qq', id: string) =>
     ipcRenderer.invoke('idle-playlist:load-from-cache', source, id),
-  cacheOnlyIdlePlaylist: (source: 'netease' | 'bilibili', id: string) =>
+  cacheOnlyIdlePlaylist: (source: 'netease' | 'bilibili' | 'qq', id: string) =>
     ipcRenderer.invoke('idle-playlist:cache-only', source, id),
 
   // 设置
@@ -110,7 +117,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getIdleQueueSize: () => ipcRenderer.invoke('settings:get-idle-queue-size'),
   setIdleQueueSize: (size: number) => ipcRenderer.invoke('settings:set-idle-queue-size', size),
   getLastIdleSource: () => ipcRenderer.invoke('settings:get-last-idle-source'),
-  setLastIdleSource: (source: 'netease' | 'bilibili') => ipcRenderer.invoke('settings:set-last-idle-source', source),
+  setLastIdleSource: (source: 'netease' | 'bilibili' | 'qq') => ipcRenderer.invoke('settings:set-last-idle-source', source),
   resetAllData: () => ipcRenderer.invoke('store:reset-data'),
   exportConfig: () => ipcRenderer.invoke('store:export-config'),
   importConfig: () => ipcRenderer.invoke('store:import-config'),
@@ -122,6 +129,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getNeteaseQRCode: () => ipcRenderer.invoke('auth:netease-qrcode'),
   checkNeteaseQRCode: (unikey: string) => ipcRenderer.invoke('auth:netease-check', unikey),
   logoutBilibili: () => ipcRenderer.invoke('auth:logout-bilibili'),
+  qqStatus: () => ipcRenderer.invoke('qq:status'),
+  qqLogin: () => ipcRenderer.invoke('qq:login'),
+  qqLogout: () => ipcRenderer.invoke('qq:logout'),
   logoutNetease: () => ipcRenderer.invoke('auth:logout-netease'),
   onAuthStateChanged: (cb: (state: unknown) => void) => {
     ipcRenderer.on('auth:state-changed', (_, s) => cb(s))
@@ -226,6 +236,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   obsBroadcastLyric: (text: string, translation: string) => ipcRenderer.send('obs:broadcast-lyric', { text, translation }),
   obsBroadcastQueue: (songs: Array<{ index: number; title: string; artist: string; requesterName: string }>, currentIndex: number) =>
     ipcRenderer.send('obs:broadcast-queue', { songs, currentIndex }),
+  obsBroadcastNowPlaying: (data: any) => ipcRenderer.send('obs:broadcast-nowplaying', data),
   obsBroadcastSongInfo: (title: string, artist: string, requester: string) =>
     ipcRenderer.send('obs:broadcast-songinfo', { title, artist, requester }),
 

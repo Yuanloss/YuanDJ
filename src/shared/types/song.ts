@@ -1,6 +1,6 @@
 export interface SongItem {
   id: string
-  source: 'netease' | 'bilibili'
+  source: 'netease' | 'bilibili' | 'qq' | 'qq'
   sourceId: string
   cid?: number
   title: string
@@ -15,6 +15,7 @@ export interface SongItem {
   mvDuration?: number   // MV 时长（秒）
   requesterName: string
   requesterUid: number
+  qqMediaMid?: string // QQ 音乐媒体 mid（取播放地址时的 filename 需要）
 }
 
 export interface LyricLine {

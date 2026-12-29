@@ -1,6 +1,14 @@
 <template>
-  <div class="main-layout" :class="{ 'focus-mode': playerStore.focusMode, 'player-transparent': transparentNow }">
+  <div class="main-layout" :class="{ 'focus-mode': playerStore.focusMode, 'player-transparent': transparentNow, 'pip-mode': playerStore.pipMode }">
     <TitleBar />
+    <div v-if="playerStore.pipMode" class="pip-chrome">
+      <button class="pip-return" @click="togglePipFromMain" title="返回原页面" aria-label="返回原页面">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+        </svg>
+      </button>
+    </div>
     <div class="main-body">
       <div class="left-sidebar" :style="{ width: leftWidth + 'px' }">
         <SidebarTabs />
@@ -81,6 +89,16 @@ const transparentNow = computed(() =>
 )
 
 /** 解析 B站 URL → 复合 ID */
+function idleSourceId(source: string): string {
+  if (source === 'netease') return settingsStore.settings.neteasePlaylistId
+  if (source === 'qq') return settingsStore.settings.qqPlaylistId || '201'
+  return parseBiliFavMediaId(settingsStore.settings.bilibiliFavUrl)
+}
+function idleSourceLabel(source: string): string {
+  if (source === 'netease') return '网易云歌单'
+  if (source === 'qq') return 'QQ音乐歌单'
+  return 'B站视频列表'
+}
 function parseBiliFavMediaId(url: string): string {
   // 单个视频: /video/BVxxxx
   const bvMatch = url.match(/\/video\/(BV[\w]{10})/i)
@@ -217,7 +235,18 @@ function handleKeyUp(e: KeyboardEvent) {
   }
 }
 
+
+async function togglePipFromMain() {
+  try {
+    const r = await window.electronAPI.pipToggle()
+    playerStore.pipMode = !!r?.open
+  } catch {}
+}
 onMounted(async () => {
+
+  // ---- 画中画（原地小窗）状态同步 ----
+  try { playerStore.pipMode = !!(await window.electronAPI.pipStatus()).open } catch {}
+  window.electronAPI.onPipState((st) => { playerStore.pipMode = !!st.open })
   // ====== 全局键盘快捷键（需在组件挂载后注册，卸载时清理） ======
   document.addEventListener('keydown', handleKeyDown)
   document.addEventListener('keyup', handleKeyUp)
@@ -244,11 +273,8 @@ onMounted(async () => {
   // ====== 3. 从缓存恢复空闲歌单到队列（快速恢复上次退出时的状态） ======
   updateLoadingProgress(60, '正在读取空闲歌单...')
   const source = settingsStore.settings.lastIdleSource
-  const id = source === 'netease'
-    ? settingsStore.settings.neteasePlaylistId
-    : parseBiliFavMediaId(settingsStore.settings.bilibiliFavUrl)
-
-  const sourceLabel = source === 'netease' ? '网易云歌单' : 'B站视频列表'
+  const id = idleSourceId(source)
+  const sourceLabel = idleSourceLabel(source)
   let firstFromIpc: any = null
 
   if (id) {
@@ -257,6 +283,16 @@ onMounted(async () => {
       if (r3?.queue?.length) {
         playlistStore.updateQueue(r3.queue)
         firstFromIpc = r3.firstSong || null
+      }
+      // QQ 歌单曲目多（缓存只保留 50 首），出现空标题占位时强制重拉完整歌单
+      if (source === 'qq' && Array.isArray(r3?.queue) && r3.queue.some((s: any) => s && !s.title)) {
+        try {
+          const rf = await window.electronAPI.refreshIdlePlaylistSingle('qq', id, true)
+          if (rf?.queue?.length) {
+            playlistStore.updateQueue(rf.queue)
+            firstFromIpc = rf.firstSong || firstFromIpc
+          }
+        } catch {}
       }
     } catch {}
   }
@@ -277,11 +313,9 @@ onMounted(async () => {
 
   // ====== 4.5 预加载另一端的歌单到缓存（不干扰当前队列） ======
   const otherSource = source === 'netease' ? 'bilibili' : 'netease'
-  const otherId = otherSource === 'netease'
-    ? settingsStore.settings.neteasePlaylistId
-    : parseBiliFavMediaId(settingsStore.settings.bilibiliFavUrl)
+  const otherId = idleSourceId(otherSource)
   if (otherId) {
-    const otherLabel = otherSource === 'netease' ? '网易云歌单' : 'B站视频列表'
+    const otherLabel = idleSourceLabel(otherSource)
     updateLoadingProgress(70, `正在预加载${otherLabel}...`)
     await window.electronAPI.cacheOnlyIdlePlaylist(otherSource, otherId).catch((e: any) => { console.error('[MainView] cacheOnlyIdlePlaylist failed:', e) })
   }
@@ -456,6 +490,23 @@ onMounted(async () => {
         playerStore.currentSong?.artist || '',
         playerStore.currentSong?.requesterName || ''
       )
+
+      // 当前播放（歌词 or 视频）—— /nowplaying 页面用
+      window.electronAPI.obsBroadcastNowPlaying({
+        title: playerStore.currentSong?.title || '',
+        artist: playerStore.currentSong?.artist || '',
+        requester: playerStore.currentSong?.requesterName || '',
+        source: playerStore.currentSong?.source || '',
+        playerType: playerStore.playerType,
+        songId: playerStore.currentSong?.id || '',
+        playUrl: playerStore.currentSong?.playUrl || '',
+        currentTime: playerStore.currentTime,
+        duration: playerStore.duration,
+        playing: playerStore.playing,
+        lyrics: playerStore.lyrics.map((l) => ({ time: l.time, text: l.text, translation: l.translation || '' })),
+        lyricIndex: playerStore.currentLyricIndex,
+        sound: !!settingsStore.settings.obsNowPlayingSound
+      })
     } catch {} finally {
       obsPending = false
     }
@@ -463,6 +514,7 @@ onMounted(async () => {
 
   // 监听变化源，统一触发防抖广播（事件驱动，无需轮询）
   watch(() => [playerStore.currentLyricIndex, playerStore.currentSong?.title], scheduleObsBroadcast)
+  watch(() => playerStore.currentTime, scheduleObsBroadcast)
   watch(() => playlistStore.queue, scheduleObsBroadcast, { deep: true })
   watch(() => playerStore.currentSong, scheduleObsBroadcast)
 })
@@ -493,6 +545,28 @@ onUnmounted(() => {
 .player-stage { position: relative; flex: 1; display: flex; min-height: 0; }
 .player-lower { flex: 1; overflow: hidden; border: 1px solid var(--border); background: var(--bg-primary); }
 .controls-bar { flex-shrink: 0; background: var(--bg-primary); }
+
+/* ===== 原地画中画：只剩视频/歌词 + 底部控制条 ===== */
+.main-layout.pip-mode .titlebar,
+.main-layout.pip-mode .left-sidebar,
+.main-layout.pip-mode .splitter-h,
+.main-layout.pip-mode .player-upper,
+.main-layout.pip-mode .splitter-v { display: none !important; }
+.main-layout.pip-mode .right-content { padding: 4px; border: none; background: var(--bg-primary); }
+.main-layout.pip-mode .player-lower { border: none; }
+.main-layout.pip-mode :deep(.player-toolbar) { display: none; }
+.main-layout.pip-mode .pip-chrome {
+  position: fixed; top: 0; left: 0; right: 0; height: 26px; z-index: 2000;
+  display: flex; justify-content: flex-end; align-items: center; padding: 0 4px;
+  -webkit-app-region: drag;
+}
+.main-layout.pip-mode .pip-return {
+  -webkit-app-region: no-drag; border: none; border-radius: 4px;
+  background: transparent; color: #fff; opacity: 0.45; cursor: pointer;
+  width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.main-layout.pip-mode .pip-return:hover { opacity: 1; background: rgba(0,0,0,.45); }
 
 /* ===== 精简模式：只保留视频/歌词 + 底部控制栏 ===== */
 .main-layout.focus-mode .left-sidebar,

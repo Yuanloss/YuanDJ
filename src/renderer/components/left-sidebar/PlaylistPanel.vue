@@ -12,9 +12,10 @@ const showToast = inject<(msg: string, type?: 'info' | 'success' | 'error' | 'wa
 
 const searchText = ref('')
 const searching = ref(false)
-const idleSource = ref<'netease' | 'bilibili'>(settingsStore.settings.lastIdleSource)
+const idleSource = ref<'netease' | 'bilibili' | 'qq'>(settingsStore.settings.lastIdleSource)
 const neteasePlaylistId = ref(settingsStore.settings.neteasePlaylistId)
 const bilibiliFavUrl = ref(settingsStore.settings.bilibiliFavUrl)
+const qqPlaylistId = ref(String(settingsStore.settings.qqPlaylistId || '201'))
 
 /** 解析 B站 URL，支持三种格式：
  *  1. 收藏夹: https://space.bilibili.com/UID/favlist?fid=...
@@ -165,6 +166,7 @@ onMounted(async () => {
 // 监听设置加载后更新本地 ref（持久化恢复时生效）
 watch(() => settingsStore.settings.neteasePlaylistId, (v) => { neteasePlaylistId.value = v })
 watch(() => settingsStore.settings.bilibiliFavUrl, (v) => { bilibiliFavUrl.value = v })
+watch(() => settingsStore.settings.qqPlaylistId, (v) => { qqPlaylistId.value = String(v || '201') })
 watch(() => settingsStore.settings.lastIdleSource, (v) => { idleSource.value = v })
 // 队列变化时更新空闲歌曲起始索引和歌单信息
 watch(() => playlistStore.queue.length, async () => {
@@ -196,11 +198,12 @@ async function manualSearch() {
 async function applyIdlePlaylist() {
   settingsStore.settings.neteasePlaylistId = neteasePlaylistId.value
   settingsStore.settings.bilibiliFavUrl = bilibiliFavUrl.value
+  settingsStore.settings.qqPlaylistId = qqPlaylistId.value.trim() || '201'
   loadingPlaylist.value = true
   try {
     const source = idleSource.value
     const parsed = source === 'bilibili' ? parseBiliFavUrl(bilibiliFavUrl.value) : null
-    const id = source === 'netease' ? neteasePlaylistId.value : (parsed?.mediaId || '')
+    const id = source === 'netease' ? neteasePlaylistId.value : source === 'qq' ? (qqPlaylistId.value.trim() || '201') : (parsed?.mediaId || '')
     if (!id) return
     // 手动操作：强制绕过 CD，直接 API 拉取
     const result = await window.electronAPI.refreshIdlePlaylistSingle(source, id, true)
@@ -217,6 +220,8 @@ function onIdleInputBlur() {
     applyIdlePlaylist()
   } else if (idleSource.value === 'bilibili' && bilibiliFavUrl.value !== settingsStore.settings.bilibiliFavUrl) {
     applyIdlePlaylist()
+  } else if (idleSource.value === 'qq' && qqPlaylistId.value.trim() !== settingsStore.settings.qqPlaylistId) {
+    applyIdlePlaylist()
   }
 }
 
@@ -224,18 +229,18 @@ function onIdleInputEnter() {
   applyIdlePlaylist()
 }
 
-async function switchIdleSource(source: 'netease' | 'bilibili') {
+async function switchIdleSource(source: 'netease' | 'bilibili' | 'qq') {
   idleSource.value = source
   settingsStore.settings.lastIdleSource = source
   await window.electronAPI.setLastIdleSource(source)
 
   const parsed = source === 'bilibili' ? parseBiliFavUrl(bilibiliFavUrl.value) : null
-  const id = source === 'netease' ? neteasePlaylistId.value : (parsed?.mediaId || '')
+  const id = source === 'netease' ? neteasePlaylistId.value : source === 'qq' ? (qqPlaylistId.value.trim() || '201') : (parsed?.mediaId || '')
 
   // 后台预加载另一端：下次切回来时缓存已就绪，零等待
-  const otherSource: 'netease' | 'bilibili' = source === 'netease' ? 'bilibili' : 'netease'
+  const otherSource = (source === 'netease' ? 'bilibili' : 'netease') as 'netease' | 'bilibili' | 'qq'
   const otherParsed = otherSource === 'bilibili' ? parseBiliFavUrl(bilibiliFavUrl.value) : null
-  const otherId = otherSource === 'netease' ? neteasePlaylistId.value : (otherParsed?.mediaId || '')
+  const otherId = otherSource === 'netease' ? neteasePlaylistId.value : otherSource === 'qq' ? (qqPlaylistId.value.trim() || '201') : (otherParsed?.mediaId || '')
   if (otherId) {
     window.electronAPI.cacheOnlyIdlePlaylist(otherSource, otherId).catch(() => {})
   }
@@ -342,6 +347,11 @@ async function removeSong(song: SongItem) {
             :class="{ active: idleSource === 'bilibili' }"
             @click="switchIdleSource('bilibili')"
           >B站</button>
+          <button
+            class="toggle-btn"
+            :class="{ active: idleSource === 'qq' }"
+            @click="switchIdleSource('qq')"
+          >QQ音乐</button>
         </div>
       </div>
       <div class="idle-inputs">
@@ -351,6 +361,18 @@ async function removeSong(song: SongItem) {
             v-model="neteasePlaylistId"
             class="idle-input"
             placeholder="歌单分享链接中的数字"
+            @keyup.enter="onIdleInputEnter"
+            @blur="onIdleInputBlur"
+          />
+          <span class="idle-status" v-if="idleCount > 0">+{{ idleCount }}</span>
+          <span class="idle-loading" v-if="loadingPlaylist">...</span>
+        </div>
+        <div class="idle-row" v-else-if="idleSource === 'qq'">
+          <label class="idle-label">歌单ID</label>
+          <input
+            v-model="qqPlaylistId"
+            class="idle-input"
+            placeholder="默认 201 = 我的「我喜欢」，可填其他歌单ID"
             @keyup.enter="onIdleInputEnter"
             @blur="onIdleInputBlur"
           />

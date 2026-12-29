@@ -304,7 +304,30 @@ export const neteaseApi = {
     }
     return 0
   },
+
+  /** 登录状态 + 是否黑胶会员（结果缓存 5 分钟） */
+  async getVipStatus(): Promise<{ loggedIn: boolean; vip: boolean }> {
+    const cookie = getSavedCookie()
+    if (!cookie || Object.keys(cookie).length === 0) return { loggedIn: false, vip: false }
+    const now = Date.now()
+    if (vipCache && now - vipCache.at < 5 * 60 * 1000) return vipCache.value
+    try {
+      const result = await weapiRequest('/api/nuser/account/get', {}, cookie)
+      const d: any = result.body || {}
+      const vipType = Number(d?.account?.vipType ?? d?.profile?.vipType ?? 0)
+      const loggedIn = !!(d?.profile || d?.account)
+      const value = { loggedIn, vip: vipType > 0 }
+      vipCache = { at: now, value }
+      console.log(`[NeteaseApi] VIP 状态: loggedIn=${value.loggedIn} vip=${value.vip} vipType=${vipType}`)
+      return value
+    } catch (e) {
+      console.error('[NeteaseApi] 获取会员状态失败:', (e as Error).message)
+      return { loggedIn: true, vip: false }
+    }
+  },
 }
+
+let vipCache: { at: number; value: { loggedIn: boolean; vip: boolean } } | null = null
 
 function parseLyricList(lrc: string): LyricLine[] {
   const lines = lrc.split('\n')

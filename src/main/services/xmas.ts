@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron'
 import { startObsServer, broadcastXmas } from './obs/server'
-import { getFestival, type FestivalDef } from '../../shared/constants/festival'
+import { getFestival, type FestivalDef, parseFestivalConfig, resolveFestival } from '../../shared/constants/festival'
 import { store } from './store'
 
 /**
@@ -32,17 +32,29 @@ export async function triggerFestival(
     }
 
     const now = new Date()
-    if (store.get('app_xmasEggDecemberOnly') !== 'false' && now.getMonth() !== 11) {
-      log('🎄 圣诞彩蛋仅 12 月显示，已跳过')
-      return false
+    // 默认按固定日期触发（每个节日都有默认日期，可在设置里改）
+    const def = getFestival(festival.id)
+    if (def) {
+      const cfg = parseFestivalConfig(store.get('app_festivalEggs'))
+      const resolved = resolveFestival(def, cfg)
+      const todayMD = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+      if (resolved.date) {
+        if (resolved.date !== todayMD) {
+          log(`「${festival.name}」彩蛋日期为 ${resolved.date}，今天不触发`)
+          return false
+        }
+      } else if (store.get('app_xmasEggDecemberOnly') !== 'false' && def.months.length > 0 && !def.months.includes(now.getMonth() + 1)) {
+        log(`「${festival.name}」彩蛋不在生效月份，已跳过`)
+        return false
+      }
     }
 
     const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
     const lastDate = store.get('app_xmasEggLastDate') || ''
     const rawCount = parseInt(store.get('app_xmasEggCount') || '0', 10) || 0
     const count = lastDate === today ? rawCount : 0
-    const limitRaw = parseInt(store.get('app_xmasEggPerDay') || '1', 10)
-    const limit = isNaN(limitRaw) ? 1 : limitRaw
+    const limitRaw = parseInt(store.get('app_xmasEggPerDay') || '3', 10)
+    const limit = isNaN(limitRaw) ? 3 : limitRaw
 
     if (limit > 0 && count >= limit) {
       log(`🎄 圣诞彩蛋今日已触发 ${count}/${limit} 次，跳过`)

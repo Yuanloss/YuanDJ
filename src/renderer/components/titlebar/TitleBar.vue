@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { useSettingsStore } from '../../stores/settings.store'
+import { usePlayerStore } from '../../stores/player.store'
 import HeartRateChip from './HeartRateChip.vue'
 
 const settingsStore = useSettingsStore()
+const playerStore = usePlayerStore()
 const alwaysOnTop = ref(false)
 const appVersion = __APP_VERSION__
 
@@ -22,6 +24,18 @@ async function toggleAlwaysOnTop() {
     await window.electronAPI.setAlwaysOnTop(alwaysOnTop.value)
     settingsStore.settings.alwaysOnTop = alwaysOnTop.value
   } catch {}
+}
+
+/** 只显示视频/歌词（由标题栏按钮切换）；退出精简时如果正因置顶而精简，一并取消置顶 */
+async function toggleFocus() {
+  const next = !playerStore.focusMode
+  playerStore.focusMode = next
+  if (!next && playerStore.pinTop) {
+    playerStore.pinTop = false
+    alwaysOnTop.value = false
+    settingsStore.settings.alwaysOnTop = false
+    try { await window.electronAPI.setAlwaysOnTop(false) } catch {}
+  }
 }
 
 async function minimize() { window.electronAPI.minimizeWindow() }
@@ -46,6 +60,23 @@ async function closeWindow() { window.electronAPI.closeWindow() }
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M16 3h5v5M8 3H3v5M3 16v5h5M21 16v5h-5" />
           <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+      <button
+        class="tb-btn"
+        :class="{ active: playerStore.focusMode }"
+        :title="playerStore.focusMode ? '恢复完整界面' : '只显示视频/歌词（保留底部控制栏）'"
+        @click="toggleFocus"
+      >
+        <svg v-if="!playerStore.focusMode" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+          <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+          <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+        </svg>
+        <svg v-else width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <path d="M9 3v18M3 9h6" />
         </svg>
       </button>
       <button class="tb-btn" title="最小化" @click="minimize">

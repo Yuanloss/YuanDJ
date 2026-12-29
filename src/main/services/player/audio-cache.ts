@@ -399,6 +399,8 @@ class AudioCacheManager {
       const headers: Record<string, string> = { 'User-Agent': UA }
       if (url.includes('.126.net') || url.includes('music.163.com')) {
         headers['Referer'] = 'https://music.163.com/'
+      } else if (url.includes('qqmusic') || url.includes('y.qq.com')) {
+        headers['Referer'] = 'https://y.qq.com/'
       }
 
       const req = proto(url, {

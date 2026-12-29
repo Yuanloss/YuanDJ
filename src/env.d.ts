@@ -27,6 +27,9 @@ interface ElectronAPI {
   playerSeek: (time: number) => Promise<void>
   playerNext: () => Promise<void>
   playerPrev: () => Promise<void>
+  pipToggle: () => Promise<{ open: boolean; error?: string }>
+  pipStatus: () => Promise<{ open: boolean }>
+  onPipState: (cb: (s: { open: boolean }) => void) => () => void
   onXmasShow: (cb: (data: { port: number; duration: number; scene?: string; greeting?: string }) => void) => () => void
   onPlayerStateChanged: (cb: (state: any) => void) => () => void
   onPlayUrl: (cb: (data: any) => void) => () => void
@@ -48,10 +51,10 @@ interface ElectronAPI {
   getIdlePlaylistInfo: () => Promise<{ name: string; owner: string; source: string } | null>
   getIdleQueueStartIndex: () => Promise<number>
   refreshIdlePlaylist: (neteaseId: string, bilibiliId: string) => Promise<{ success: boolean; count?: number; info?: { name: string; owner: string; source: string } | null; unchanged: boolean; cached?: boolean; queue?: any[]; firstSong?: any }>
-  refreshIdlePlaylistSingle: (source: 'netease' | 'bilibili', id: string, force: boolean) => Promise<{ success: boolean; count?: number; info?: { name: string; owner: string; source: string } | null; unchanged: boolean; cached?: boolean; queue?: any[]; firstSong?: any }>
-  getIdlePlaylistCacheInfo: (source: 'netease' | 'bilibili', id: string) => Promise<{ name: string; songCount: number; cached: boolean }>
-  loadIdlePlaylistFromCache: (source: 'netease' | 'bilibili', id: string) => Promise<{ success: boolean; reason?: string; queue?: any[]; firstSong?: any; count?: number }>
-  cacheOnlyIdlePlaylist: (source: 'netease' | 'bilibili', id: string) => Promise<{ success: boolean }>
+  refreshIdlePlaylistSingle: (source: 'netease' | 'bilibili' | 'qq', id: string, force: boolean) => Promise<{ success: boolean; count?: number; info?: { name: string; owner: string; source: string } | null; unchanged: boolean; cached?: boolean; queue?: any[]; firstSong?: any }>
+  getIdlePlaylistCacheInfo: (source: 'netease' | 'bilibili' | 'qq', id: string) => Promise<{ name: string; songCount: number; cached: boolean }>
+  loadIdlePlaylistFromCache: (source: 'netease' | 'bilibili' | 'qq', id: string) => Promise<{ success: boolean; reason?: string; queue?: any[]; firstSong?: any; count?: number }>
+  cacheOnlyIdlePlaylist: (source: 'netease' | 'bilibili' | 'qq', id: string) => Promise<{ success: boolean }>
   getSettings: () => Promise<any>
   saveSettings: (settings: any) => Promise<{ success: boolean }>
   // 启动加载
@@ -59,8 +62,8 @@ interface ElectronAPI {
   loadAppData: () => Promise<Record<string, string>>
   getIdleQueueSize: () => Promise<number>
   setIdleQueueSize: (size: number) => Promise<{ success: boolean }>
-  getLastIdleSource: () => Promise<'netease' | 'bilibili'>
-  setLastIdleSource: (source: 'netease' | 'bilibili') => Promise<{ success: boolean }>
+  getLastIdleSource: () => Promise<'netease' | 'bilibili' | 'qq'>
+  setLastIdleSource: (source: 'netease' | 'bilibili' | 'qq') => Promise<{ success: boolean }>
   resetAllData: () => Promise<{ success: boolean }>
   getBilibiliQRCode: () => Promise<{ qrcodeKey: string; url: string } | null>
   checkBilibiliQRCode: (oauthKey: string) => Promise<{ success: boolean; status: number; uname?: string; face?: string; faceDataUrl?: string; uid?: number } | null>
@@ -68,6 +71,9 @@ interface ElectronAPI {
   getNeteaseQRCode: () => Promise<{ unikey: string; url: string } | null>
   checkNeteaseQRCode: (unikey: string) => Promise<{ success: boolean; status: number; uname?: string; face?: string; uid?: number } | null>
   logoutBilibili: () => Promise<void>
+  qqStatus: () => Promise<{ loggedIn: boolean; uin: string }>
+  qqLogin: () => Promise<{ success?: boolean; pending?: boolean; uin?: string; cancelled?: boolean; timeout?: boolean }>
+  qqLogout: () => Promise<{ success: boolean }>
   logoutNetease: () => Promise<void>
   onAuthStateChanged: (cb: (state: any) => void) => void
   searchSong: (keyword: string) => Promise<any>
@@ -125,6 +131,7 @@ interface ElectronAPI {
   // OBS 捕获 - 广播数据
   obsBroadcastLyric: (text: string, translation: string) => void
   obsBroadcastQueue: (songs: Array<{ index: number; title: string; artist: string; requesterName: string }>, currentIndex: number) => void
+  obsBroadcastNowPlaying: (data: any) => void
   obsBroadcastSongInfo: (title: string, artist: string, requester: string) => void
   // OBS 捕获
   getObsPort: () => Promise<number>

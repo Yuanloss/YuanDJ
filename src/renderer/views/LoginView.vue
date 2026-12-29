@@ -7,7 +7,7 @@
       </button>
     <div class="login-header">
       <h1>YuanDJ 
-        <span class="subtitle">v{{ appVersion }} by Taumata</span>
+        <span class="subtitle">v{{ appVersion }} by Yuanloss · 原作者 Taumata</span>
       </h1>
     </div>
     <div class="login-content">
@@ -52,6 +52,21 @@
           <div v-else class="qr-loading">获取中...</div>
           <button class="btn" @click="refreshNeteaseQR" :disabled="neteasePolling" style="-webkit-app-region: no-drag">
             {{ neteasePolling ? '等待扫码...' : '刷新' }}
+          </button>
+        </div>
+      </div>
+      <!-- QQ音乐 -->
+      <div class="login-card">
+        <div class="card-title">QQ音乐登录</div>
+        <div class="qr-section">
+          <div v-if="qqLoggedIn" class="user-info">
+            <img v-if="qqAvatarOk" :src="qqAvatarUrl" class="user-avatar" @error="qqAvatarOk = false" />
+            <p class="user-name">QQ 音乐已登录</p>
+            <p class="user-uid">QQ: {{ qqUin }}</p>
+          </div>
+          <div v-else class="qr-loading" style="text-align: center; padding: 0 4px;">点击下方按钮，在弹出的窗口里登录 QQ 音乐</div>
+          <button class="btn" @click="loginQq" style="-webkit-app-region: no-drag">
+            {{ qqLoggedIn ? '重新登录' : '登录 QQ 音乐' }}
           </button>
         </div>
       </div>
@@ -111,6 +126,23 @@ let neteaseUnikey = ''
 let neteasePollTimer: ReturnType<typeof setInterval> | null = null
 let neteaseQrTimeout: ReturnType<typeof setTimeout> | null = null
 
+// QQ 音乐（内嵌登录窗）
+const qqLoggedIn = ref(false)
+const qqUin = ref('')
+const qqAvatarOk = ref(true)
+const qqAvatarUrl = computed(() => qqUin.value ? `https://q1.qlogo.cn/g?b=qq&nk=${qqUin.value}&s=100` : '')
+async function refreshQqStatus() {
+  try {
+    const st = await window.electronAPI.qqStatus()
+    if (st.uin !== qqUin.value) qqAvatarOk.value = true
+    qqLoggedIn.value = st.loggedIn
+    qqUin.value = st.uin
+  } catch {}
+}
+async function loginQq() {
+  try { await window.electronAPI.qqLogin(); await refreshQqStatus() } catch {}
+}
+
 const bothReady = computed(() => bilibiliLoggedIn.value && neteaseLoggedIn.value)
 
 onMounted(async () => {
@@ -137,6 +169,7 @@ onMounted(async () => {
   // 已登录的不需要二维码，未登录的获取二维码
   if (!bilibiliLoggedIn.value) getBilibiliQR()
   if (!neteaseLoggedIn.value) getNeteaseQR()
+  refreshQqStatus()
 })
 
 onUnmounted(() => {
@@ -300,9 +333,9 @@ function enterApp() {
 .login-header { text-align: center; margin-bottom: 20px; }
 .login-header h1 { font-size: 22px; font-weight: 400; color: var(--text-primary); margin-bottom: 4px; }
 .subtitle { font-size: 12px; color: var(--text-secondary); }
-.login-content { display: flex; gap: 12px; margin-bottom: 16px; }
+.login-content { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 16px; max-width: 96vw; }
 .login-card {
-  background: var(--card-bg); padding: 14px; width: 280px; border: 1px solid var(--border);
+  background: var(--card-bg); padding: 14px; width: 252px; border: 1px solid var(--border);
 }
 .card-title { font-size: 13px; color: var(--text-primary); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--section-border); text-align: center; }
 .qr-section { display: flex; flex-direction: column; align-items: center; gap: 8px; }

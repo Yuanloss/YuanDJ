@@ -77,6 +77,7 @@ import { useSettingsStore } from '../../stores/settings.store'
 
 const playerStore = usePlayerStore()
 const settingsStore = useSettingsStore()
+
 const repeatMode = computed(() => settingsStore.settings.playRepeatMode)
 
 /** 单曲循环 / 列表循环：点同一个按钮即取消 */

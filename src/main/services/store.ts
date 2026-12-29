@@ -7,7 +7,7 @@ import type { SongItem } from '../../shared/types/song'
 
 interface PlaylistCacheEntry {
   id: string                    // 歌单/收藏夹ID
-  source: 'netease' | 'bilibili'
+  source: 'netease' | 'bilibili' | 'qq'
   name: string                  // 歌单名
   songIds: string[]             // 歌曲ID/BV全列表（用于比对是否变化）
   timestamp: number             // 最后更新时间
@@ -206,7 +206,7 @@ class AppStore {
   // ==================== 歌单缓存（需求4） ====================
 
   /** 获取指定 source+id 的缓存歌单条目 */
-  getPlaylistCache(source: 'netease' | 'bilibili', id: string): PlaylistCacheEntry | null {
+  getPlaylistCache(source: 'netease' | 'bilibili' | 'qq', id: string): PlaylistCacheEntry | null {
     return this.data.playlistCache.find(e => e.source === source && e.id === id) ?? null
   }
 
@@ -232,7 +232,7 @@ class AppStore {
   }
 
   /** 检查歌单刷新是否在冷却中（60s 内已刷新过则返回 true） */
-  isRefreshCooling(source: 'netease' | 'bilibili', id: string): boolean {
+  isRefreshCooling(source: 'netease' | 'bilibili' | 'qq', id: string): boolean {
     const key = `${source}_${id}`
     const last = this.data.lastRefreshTime[key]
     if (!last) return false
@@ -240,7 +240,7 @@ class AppStore {
   }
 
   /** 记录歌单刷新时间 */
-  setRefreshTime(source: 'netease' | 'bilibili', id: string): void {
+  setRefreshTime(source: 'netease' | 'bilibili' | 'qq', id: string): void {
     this.data.lastRefreshTime[`${source}_${id}`] = Date.now()
     this.markDirty()
   }
@@ -256,14 +256,14 @@ class AppStore {
   }
 
   /** 获取上次使用的空闲来源 */
-  getLastIdleSource(): 'netease' | 'bilibili' {
+  getLastIdleSource(): 'netease' | 'bilibili' | 'qq' {
     const v = this.data.settings['lastIdleSource']
     if (v === 'bilibili') return 'bilibili'
     return 'netease'
   }
 
   /** 设置上次使用的空闲来源 */
-  setLastIdleSource(source: 'netease' | 'bilibili'): void {
+  setLastIdleSource(source: 'netease' | 'bilibili' | 'qq'): void {
     this.data.settings['lastIdleSource'] = source
     this.markDirty()
   }

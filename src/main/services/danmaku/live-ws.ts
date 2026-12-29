@@ -4,6 +4,7 @@ import * as crypto from 'crypto'
 import { store } from '../store'
 import { playlistManager } from '../player/playlist-manager'
 import { neteaseApi } from '../music/netease-api'
+import { searchPreferred } from '../music/music-router'
 import { bilibiliAuth } from '../music/bilibili-video'
 import { getDanmuServerInfo, type DanmuServerInfo } from '../../utils/wbi'
 import { getOnlineRank } from '../live-manager'
@@ -548,7 +549,7 @@ export class LiveWS {
       const keyword = parsed.artist
         ? `${parsed.keyword} ${parsed.artist}`
         : parsed.keyword
-      return neteaseApi.searchByKeyword(keyword)
+      return searchPreferred(keyword)
     } else if (parsed.type === 'bilibili') {
       // 带分P：只点该分P；失败时给出提示（分P超出范围）
       if (parsed.part && parsed.part > 1) {

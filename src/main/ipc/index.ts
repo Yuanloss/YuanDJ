@@ -2,7 +2,8 @@ import { BrowserWindow, ipcMain, screen, shell } from 'electron'
 import { registerDanmakuIpc } from './danmaku.ipc'
 import { registerPlayerIpc } from './player.ipc'
 import { registerPlaylistIpc } from './playlist.ipc'
-import { registerAuthIpc } from './auth.ipc'
+import { registerAuthIpc, registerQqIpc } from './auth.ipc'
+import { registerPipIpc } from '../services/pip-window'
 import { registerSettingsIpc } from './settings.ipc'
 import { registerLiveIpc } from './live.ipc'
 import { triggerXmas, triggerFestival } from '../services/xmas'
@@ -17,6 +18,8 @@ export function registerIpcHandlers(mainWindow: BrowserWindow) {
   registerPlayerIpc(mainWindow)
   registerPlaylistIpc(mainWindow)
   registerAuthIpc(mainWindow)
+  registerQqIpc(mainWindow)
+  registerPipIpc(mainWindow)
   registerSettingsIpc()
   registerLiveIpc(mainWindow)
 
@@ -278,6 +281,11 @@ export function registerIpcHandlers(mainWindow: BrowserWindow) {
       songs: data.songs || [],
       currentIndex: data.currentIndex ?? 0
     })
+  })
+
+  // OBS 捕获：当前播放（歌词 or 视频），供 /nowplaying 页面
+  ipcMain.on('obs:broadcast-nowplaying', (_event, data: any) => {
+    broadcastObsData('nowplaying', data || {})
   })
 
   // OBS 捕获：渲染进程推送歌曲信息到 WebSocket 客户端

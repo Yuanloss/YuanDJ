@@ -11,6 +11,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lyricKaraoke: true, // 默认开启歌词逐字高亮
   lyricTwoLine: true, // 默认开启双行对照
   festivalEggs: '', // 节日彩蛋配置（空=使用内置默认）
+  hwVideoDecode: true, // 默认开启硬件视频解码（性能）
+  obsNowPlayingSound: false, // /nowplaying 默认静音，需要在 OBS捕获 里开启
+  musicSourcePreference: 'auto', // 点歌音源：自动（会员优先）/网易云/QQ音乐
   theme: 'dark', // 明暗主题
   accentColor: '#00b5e5', // 主题色
   alwaysOnTop: false, // 是否总在顶部
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   neteasePlaylistId: '8911976595', // 默认wyy歌单
   bilibiliFavUrl: 'https://space.bilibili.com/42535538/lists/8364153?type=season', // 默认合集
   lastIdleSource: 'netease', // 上次空闲来源
+  qqPlaylistId: '201', // QQ 音乐歌单 ID：201 = 登录账号的「我喜欢」(默认)
   idleQueueSize: 3, // 默认空闲队列大小
   splitterLeft: 215, // 分隔线左侧宽度
   splitterUpper: 115, // 分隔线顶部高度
@@ -257,7 +261,7 @@ requestRulesMigrated: false, // 一次性迁移标记：把点歌规则改成 1 
   updateServer: 'http://58.87.104.12/yuandj/updates/', // 首选更新源（自有服务器）
   xmasEggEnabled: true, // 圣诞彩蛋默认开启
   xmasEggPerDay: 3, // 每天最多触发 3 次（0=不限）
-  xmasEggDecemberOnly: true, // 仅在 12 月自动触发
+  xmasEggDecemberOnly: false, // 默认按日期触发（该开关仅在清空日期时按月份兜底）
   // 心率监测
   lastHeartRateDevice: '', // 上次连接的蓝牙心率设备ID（MAC）
   lastHeartRateDeviceName: '', // 上次连接的蓝牙心率设备名
