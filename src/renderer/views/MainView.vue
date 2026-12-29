@@ -2,6 +2,17 @@
   <div class="main-layout" :class="{ 'focus-mode': playerStore.focusMode, 'player-transparent': transparentNow, 'pip-mode': playerStore.pipMode }">
     <TitleBar />
     <div v-if="playerStore.pipMode" class="pip-chrome">
+      <button class="pip-ic" :class="{ active: pipTop }" :title="pipTop ? '取消置顶' : '窗口置顶'" @click="togglePipTop">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M16 3h5v5M8 3H3v5M3 16v5h5M21 16v5h-5" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+      <button class="pip-ic" title="最小化" @click="minimizePip">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M5 12h14" />
+        </svg>
+      </button>
       <button class="pip-return" @click="togglePipFromMain" title="返回原页面" aria-label="返回原页面">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -39,7 +50,7 @@
             />
           </div>
         </div>
-        <div class="controls-bar">
+        <div class="controls-bar" :style="playerStore.pipMode ? { zoom: pipScale } : undefined">
           <ProgressBar />
         </div>
       </div>
@@ -236,6 +247,26 @@ function handleKeyUp(e: KeyboardEvent) {
 }
 
 
+// 画中画模式下右上角的置顶按钮状态
+const pipTop = ref(true)
+async function togglePipTop() {
+  const next = !pipTop.value
+  try {
+    await window.electronAPI.setAlwaysOnTop(next)
+    pipTop.value = next
+  } catch {}
+}
+function minimizePip() {
+  try { window.electronAPI.minimizeWindow() } catch {}
+}
+
+// 画中画底部控制条的同步缩放（窗口越窄越小）
+const pipScale = ref(1)
+function updatePipScale() {
+  const s = window.innerWidth / 420
+  pipScale.value = Math.max(0.45, Math.min(1.6, s))
+}
+
 async function togglePipFromMain() {
   try {
     const r = await window.electronAPI.pipToggle()
@@ -246,7 +277,7 @@ onMounted(async () => {
 
   // ---- 画中画（原地小窗）状态同步 ----
   try { playerStore.pipMode = !!(await window.electronAPI.pipStatus()).open } catch {}
-  window.electronAPI.onPipState((st) => { playerStore.pipMode = !!st.open })
+  window.electronAPI.onPipState((st) => { playerStore.pipMode = !!st.open; if (st.open) pipTop.value = true })
   // ====== 全局键盘快捷键（需在组件挂载后注册，卸载时清理） ======
   document.addEventListener('keydown', handleKeyDown)
   document.addEventListener('keyup', handleKeyUp)
@@ -530,6 +561,14 @@ onUnmounted(() => {
     }
   }
 })
+
+onMounted(() => {
+  updatePipScale()
+  window.addEventListener('resize', updatePipScale)
+})
+onUnmounted(() => {
+  window.removeEventListener('resize', updatePipScale)
+})
 </script>
 
 <style scoped>
@@ -562,11 +601,26 @@ onUnmounted(() => {
 }
 .main-layout.pip-mode .pip-return {
   -webkit-app-region: no-drag; border: none; border-radius: 4px;
-  background: transparent; color: #fff; opacity: 0.45; cursor: pointer;
+  background: rgba(0,0,0,.28); color: #fff; opacity: 0.6; cursor: pointer;
   width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0;
   transition: opacity 0.15s, background 0.15s;
 }
 .main-layout.pip-mode .pip-return:hover { opacity: 1; background: rgba(0,0,0,.45); }
+.main-layout.pip-mode .pip-ic {
+  -webkit-app-region: no-drag; border: none; border-radius: 4px;
+  background: rgba(0,0,0,.28); color: #fff; opacity: 0.6; cursor: pointer;
+  width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.main-layout.pip-mode .pip-ic:hover { opacity: 1; background: rgba(0,0,0,.45); }
+.main-layout.pip-mode .pip-ic.active { color: var(--accent); opacity: 0.9; }
+.main-layout.pip-mode .pip-chrome { gap: 2px; }
+
+/* 画中画：底部控制条 + 右上角按钮默认隐藏，鼠标移到窗口上才显示（控制条随窗口缩放） */
+.main-layout.pip-mode .controls-bar,
+.main-layout.pip-mode .pip-chrome { opacity: 0; transition: opacity 0.18s ease; }
+.main-layout.pip-mode:hover .controls-bar,
+.main-layout.pip-mode:hover .pip-chrome { opacity: 1; }
 
 /* ===== 精简模式：只保留视频/歌词 + 底部控制栏 ===== */
 .main-layout.focus-mode .left-sidebar,
@@ -587,5 +641,16 @@ onUnmounted(() => {
 .main-layout.player-transparent .player-lower {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ===== 画中画：去掉四周的黑色边框/留白，内容铺满小窗 ===== */
+.main-layout.pip-mode .right-content,
+.main-layout.pip-mode.player-transparent .right-content {
+  padding: 0 !important;
+  border: 0 !important;
+}
+.main-layout.pip-mode .player-lower,
+.main-layout.pip-mode.player-transparent .player-lower {
+  border: 0 !important;
 }
 </style>
