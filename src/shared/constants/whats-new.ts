@@ -13,6 +13,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.3.1',
+    items: [
+      {
+        title: '收藏功能',
+        desc: '正在播放的歌曲/视频旁新增 ☆ 收藏按钮，队列里也可收藏；左侧新增「收藏」标签页，可查看、加入队列播放、取消收藏，并支持「循环播放收藏」（不影响点歌，点歌会插到下一首）。'
+      }
+    ]
+  },
+  {
     version: '2.2.0',
     items: [
       {

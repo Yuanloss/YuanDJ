@@ -3,11 +3,13 @@ import { ref, onMounted, nextTick, watch, computed, inject } from 'vue'
 import { usePlaylistStore } from '../../stores/playlist.store'
 import { usePlayerStore } from '../../stores/player.store'
 import { useSettingsStore } from '../../stores/settings.store'
+import { useFavoritesStore } from '../../stores/favorites.store'
 import type { SongItem } from '@shared/types/song'
 
 const playlistStore = usePlaylistStore()
 const playerStore = usePlayerStore()
 const settingsStore = useSettingsStore()
+const favStore = useFavoritesStore()
 const showToast = inject<(msg: string, type?: 'info' | 'success' | 'error' | 'warning') => void>('showToast', () => {})
 
 const searchText = ref('')
@@ -168,8 +170,8 @@ watch(() => settingsStore.settings.neteasePlaylistId, (v) => { neteasePlaylistId
 watch(() => settingsStore.settings.bilibiliFavUrl, (v) => { bilibiliFavUrl.value = v })
 watch(() => settingsStore.settings.qqPlaylistId, (v) => { qqPlaylistId.value = String(v || '201') })
 watch(() => settingsStore.settings.lastIdleSource, (v) => { idleSource.value = v })
-// 队列变化时更新空闲歌曲起始索引和歌单信息
-watch(() => playlistStore.queue.length, async () => {
+// 队列变化时更新空闲歌曲起始索引和歌单信息（含收藏循环切换时的信息变化）
+watch(() => playlistStore.queue.map(s => s.id).join('|'), async () => {
   try { idleQueueStartIndex.value = await window.electronAPI.getIdleQueueStartIndex() } catch {}
   try { idlePlaylistInfo.value = await window.electronAPI.getIdlePlaylistInfo() } catch {}
 })
@@ -264,6 +266,10 @@ async function switchIdleSource(source: 'netease' | 'bilibili' | 'qq') {
   }
 }
 
+async function toggleFav(song: SongItem) {
+  try { await favStore.toggle(song) } catch {}
+}
+
 async function removeSong(song: SongItem) {
   playlistStore.removeSong(song.id)
 }
@@ -322,6 +328,16 @@ async function removeSong(song: SongItem) {
             <span class="song-requester" v-if="song.requesterName">| {{ song.requesterName }}</span>
           </div>
         </div>
+        <button
+          class="fav-btn"
+          :class="{ faved: favStore.isFav(song.id) }"
+          :title="favStore.isFav(song.id) ? '取消收藏' : '收藏'"
+          @click.stop="toggleFav(song)"
+        >
+          <svg width="11" height="11" viewBox="0 0 24 24" :fill="favStore.isFav(song.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+          </svg>
+        </button>
         <button class="del-btn" @click="removeSong(song)" title="移除">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -450,6 +466,17 @@ async function removeSong(song: SongItem) {
 .empty-hint { padding: 20px; text-align: center; color: var(--text-muted); font-size: 12px; }
 
 /* 删除按钮 - 仅在hover时显示，非hover时折叠不占空间 */
+
+/* 队列里的收藏星标（悬停显示） */
+.fav-btn {
+  width: 0; height: 20px; display: flex; align-items: center; justify-content: center;
+  background: none; border: none; color: var(--text-muted); cursor: pointer;
+  flex-shrink: 0; opacity: 0; overflow: hidden; padding: 0;
+  transition: width 0.12s, opacity 0.12s, color 0.12s;
+}
+.song-item:hover .fav-btn { width: 20px; opacity: 1; }
+.fav-btn:hover, .fav-btn.faved { color: #f0c040; }
+
 .del-btn {
   width: 0; height: 20px; display: flex; align-items: center; justify-content: center;
   background: none; border: none; color: var(--text-muted); cursor: pointer;

@@ -43,6 +43,14 @@ interface ElectronAPI {
   getHistory: (limit?: number) => Promise<any[]>
   clearHistory: () => Promise<boolean>
   replayHistory: (songId: string) => Promise<{ success: boolean }>
+  favoritesList: () => Promise<any[]>
+  favoritesToggle: (song: any) => Promise<{ success: boolean; favorited: boolean }>
+  favoritesRemove: (songId: string) => Promise<boolean>
+  favoritesClear: () => Promise<boolean>
+  favoritesPlay: (songId: string) => Promise<{ success: boolean; reason?: string }>
+  favoritesLoopStart: () => Promise<{ success: boolean; reason?: string }>
+  favoritesLoopStop: () => Promise<{ success: boolean }>
+  favoritesLoopStatus: () => Promise<{ active: boolean }>
   playlistRemove: (songId: string) => Promise<void>
   playlistClear: () => Promise<void>
   playlistAddSong: (song: any) => Promise<void>

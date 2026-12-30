@@ -205,6 +205,72 @@ export function registerPlaylistIpc(mainWindow: BrowserWindow) {
     return { success: inserted }
   })
 
+  // 收藏
+  ipcMain.handle('favorites:list', () => store.getFavorites())
+  ipcMain.handle('favorites:toggle', (_e, song: any) => {
+    if (!song || !song.id) return { success: false, favorited: false }
+    if (store.isFavorite(song.id)) {
+      store.removeFavorite(song.id)
+      return { success: true, favorited: false }
+    }
+    store.addFavorite(song)
+    return { success: true, favorited: true }
+  })
+  ipcMain.handle('favorites:remove', (_e, songId: string) => {
+    store.removeFavorite(songId)
+    return true
+  })
+  ipcMain.handle('favorites:clear', () => {
+    store.clearFavorites()
+    return true
+  })
+  ipcMain.handle('favorites:play', (_e, songId: string) => {
+    const fav = store.getFavorites().find(f => f.songId === songId)
+    if (!fav) return { success: false }
+    const banned = checkBlacklistedBySongId(songId)
+    if (banned) {
+      mainWindow.webContents.send('log:add', `收藏播放被拒：该歌曲在禁歌名单中`)
+      return { success: false, reason: 'blacklist' }
+    }
+    let song: any = store.getCacheItem(songId)
+    if (!song) {
+      song = {
+        id: fav.songId, source: fav.source, sourceId: fav.sourceId, cid: fav.cid, title: fav.title, artist: fav.artist,
+        album: fav.album || '', coverUrl: fav.coverUrl || '', duration: fav.duration || 0,
+        playUrl: '', playUrlExpire: 0, requesterName: '收藏', requesterUid: 0, qqMediaMid: fav.qqMediaMid || ''
+      }
+    }
+    song.requesterName = '收藏'
+    const inserted = playlistManager.insertTop(song)
+    notifyQueueUpdate(mainWindow)
+    mainWindow.webContents.send('log:add', inserted ? `收藏播放: ${song.title}` : `队列里已有 ${song.title}`)
+    if (inserted) prefetchNextSongs(mainWindow, 3)
+    return { success: inserted }
+  })
+
+  // 收藏循环播放（当作空闲队列循环，点歌仍插到下一首）
+  ipcMain.handle('favorites:loop-start', async () => {
+    const favs = store.getFavorites()
+    if (!favs.length) return { success: false, reason: 'empty' }
+    const songs: SongItem[] = favs.map((f: any) => ({
+      id: f.songId, source: f.source, sourceId: f.sourceId, cid: f.cid, title: f.title, artist: f.artist,
+      album: f.album || '', coverUrl: f.coverUrl || '', duration: f.duration || 0,
+      playUrl: '', playUrlExpire: 0, requesterName: '收藏循环', requesterUid: 0, qqMediaMid: f.qqMediaMid || ''
+    } as SongItem))
+    const ok = playlistManager.startFavoriteLoop(songs)
+    if (!ok) return { success: false }
+    const first = playlistManager.getCurrentSong()
+    if (first) await sendPlayEvent(mainWindow, first)
+    notifyQueueUpdate(mainWindow)
+    mainWindow.webContents.send('log:add', `开始循环播放收藏（${songs.length} 首）`)
+    return { success: true }
+  })
+  ipcMain.handle('favorites:loop-stop', () => {
+    playlistManager.stopFavoriteLoop()
+    return { success: true }
+  })
+  ipcMain.handle('favorites:loop-status', () => ({ active: playlistManager.isFavoriteLoop() }))
+
   // 空闲歌单
   ipcMain.handle('idle-playlist:info', () => playlistManager.getIdlePlaylistInfo())
   ipcMain.handle('idle-playlist:queue-start', () => playlistManager.getIdleQueueStartIndex())

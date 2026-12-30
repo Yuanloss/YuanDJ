@@ -4,8 +4,9 @@ import PlaylistPanel from './PlaylistPanel.vue'
 import LivePanel from './LivePanel.vue'
 import DanmakuPanel from './DanmakuPanel.vue'
 import HistoryPanel from './HistoryPanel.vue'
+import FavoritesPanel from './FavoritesPanel.vue'
 
-const activeTab = ref<'queue' | 'live' | 'danmaku' | 'history'>('queue')
+const activeTab = ref<'queue' | 'live' | 'danmaku' | 'history' | 'favorites'>('queue')
 </script>
 
 <template>
@@ -31,12 +32,18 @@ const activeTab = ref<'queue' | 'live' | 'danmaku' | 'history'>('queue')
         :class="{ active: activeTab === 'history' }"
         @click="activeTab = 'history'"
       >历史</button>
+      <button
+        class="tab-btn"
+        :class="{ active: activeTab === 'favorites' }"
+        @click="activeTab = 'favorites'"
+      >收藏</button>
     </div>
     <div class="tab-content">
       <PlaylistPanel v-show="activeTab === 'queue'" />
       <LivePanel v-show="activeTab === 'live'" />
       <DanmakuPanel v-show="activeTab === 'danmaku'" />
       <HistoryPanel v-show="activeTab === 'history'" :active="activeTab === 'history'" />
+      <FavoritesPanel v-show="activeTab === 'favorites'" :active="activeTab === 'favorites'" />
     </div>
   </div>
 </template>

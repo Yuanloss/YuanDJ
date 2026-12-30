@@ -16,6 +16,7 @@ interface PlaylistCacheEntry {
 interface StoreSchema {
   settings: Record<string, string>       // key → value (app_前缀)
   history: HistoryEntry[]                // 播放历史
+  favorites: FavoriteEntry[]             // 收藏（歌曲/视频快照）
   cache: SongCacheEntry[]                // 歌曲信息缓存
   playlistCache: PlaylistCacheEntry[]    // 歌单/收藏夹缓存（最近各10条）
   lastRefreshTime: Record<string, number> // 歌单刷新冷却: 'netease_id' → timestamp
@@ -36,6 +37,13 @@ interface HistoryEntry {
   songId: string; title: string; artist: string
   sourceId?: string; cid?: number; coverUrl?: string; duration?: number
   type: string; source: string; index: number; timestamp: number
+}
+
+interface FavoriteEntry {
+  songId: string; title: string; artist: string
+  source: 'netease' | 'bilibili' | 'qq'
+  sourceId: string; cid?: number; album?: string; coverUrl?: string
+  duration?: number; qqMediaMid?: string; addedAt: number
 }
 
 interface SongCacheEntry {
@@ -59,7 +67,7 @@ function parseJsonStr(raw: string | undefined): string | null {
 }
 
 class AppStore {
-  private data: StoreSchema = { settings: {}, history: [], cache: [], playlistCache: [], lastRefreshTime: {} }
+  private data: StoreSchema = { settings: {}, history: [], cache: [], playlistCache: [], lastRefreshTime: {}, favorites: [] }
   private filePath: string
   private saveTimer: ReturnType<typeof setTimeout> | null = null
   private dirty = false
@@ -84,6 +92,7 @@ class AppStore {
         const parsed = JSON.parse(raw)
         this.data.settings = parsed.settings ?? {}
         this.data.history = parsed.history ?? []
+        this.data.favorites = parsed.favorites ?? []
         this.data.cache = parsed.cache ?? []
         this.data.playlistCache = parsed.playlistCache ?? []
         this.data.lastRefreshTime = parsed.lastRefreshTime ?? {}
@@ -91,7 +100,7 @@ class AppStore {
       }
     } catch (e) {
       console.error('[Store] 加载失败，使用空数据:', (e as Error).message)
-      this.data = { settings: {}, history: [], cache: [], playlistCache: [], lastRefreshTime: {} }
+      this.data = { settings: {}, history: [], cache: [], playlistCache: [], lastRefreshTime: {}, favorites: [] }
     }
   }
 
@@ -175,6 +184,39 @@ class AppStore {
     if (this.data.history.length > HISTORY_MAX) {
       this.data.history = this.data.history.slice(-HISTORY_MAX)
     }
+    this.markDirty()
+  }
+
+  // ==================== 收藏 ====================
+
+  getFavorites(): FavoriteEntry[] {
+    return [...this.data.favorites].sort((a, b) => b.addedAt - a.addedAt)
+  }
+
+  isFavorite(songId: string): boolean {
+    return this.data.favorites.some(f => f.songId === songId)
+  }
+
+  addFavorite(song: SongItem): void {
+    if (!song || !song.id || !song.title) return
+    if (this.data.favorites.some(f => f.songId === song.id)) return
+    this.data.favorites.push({
+      songId: song.id, title: song.title, artist: song.artist || '',
+      source: (song.source || 'netease') as 'netease' | 'bilibili' | 'qq',
+      sourceId: song.sourceId || '', cid: song.cid, album: song.album || '',
+      coverUrl: song.coverUrl || '', duration: song.duration || 0,
+      qqMediaMid: song.qqMediaMid || '', addedAt: Date.now()
+    })
+    this.markDirty()
+  }
+
+  removeFavorite(songId: string): void {
+    this.data.favorites = this.data.favorites.filter(f => f.songId !== songId)
+    this.markDirty()
+  }
+
+  clearFavorites(): void {
+    this.data.favorites = []
     this.markDirty()
   }
 
@@ -398,6 +440,7 @@ class AppStore {
     // 清空所有数据
     this.data.settings = {}
     this.data.history = []
+    this.data.favorites = []
     this.data.cache = []
     this.data.playlistCache = []
     this.data.lastRefreshTime = {}

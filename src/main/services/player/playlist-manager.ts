@@ -36,6 +36,11 @@ class PlaylistManager {
   private currentPlaylistId = ''
   /** 已播放过的歌曲历史（供「上一首」使用，最多保留 30 首） */
   private prevStack: SongItem[] = []
+  /** 收藏循环：把收藏当作空闲队列循环播放（点歌插入逻辑不变） */
+  private favoriteLoop = false
+  private favoriteSongs: SongItem[] = []
+  private favoriteCursor = 0
+  private savedIdleInfo: IdlePlaylistInfo | null = null
   onQueueChanged: (() => void) | null = null
 
   // ==================== 动态属性 ====================
@@ -257,6 +262,7 @@ class PlaylistManager {
   /** 为空闲模式重建队列（队列完全为空时调用） */
   private enterIdleMode(): SongItem | null {
     this.isIdle = true
+    if (this.favoriteLoop) return this.enterFavoriteIdleMode()
 
     if (this.idleList.length === 0) {
       // 耗尽后自动从缓存重建，实现无限循环（Bilibili 播完 55 首后自动续播）
@@ -371,6 +377,7 @@ class PlaylistManager {
    * - Bilibili → 全部歌曲进 idleList（已含完整信息）
    */
   private setAllSongs(source: 'netease' | 'bilibili' | 'qq', allSongs: SongItem[]): void {
+    if (this.favoriteLoop) this.stopFavoriteLoop()
     if (source === 'netease') {
       this.stubPool = allSongs
       this.consumedPoolIds.clear()
@@ -386,6 +393,7 @@ class PlaylistManager {
    * display 位于 queue[0]（在 queue 中但不在 idleQueue 中）。
    */
   private fillInitialIdleQueue(): void {
+    if (this.favoriteLoop) { this.fillFavoriteQueueStart(); return }
     // 池子模式：先从 stubPool 加载首批歌曲
     this.ensureIdlePool(1 + this.idleQueueSize)
 
@@ -418,6 +426,8 @@ class PlaylistManager {
   private fillIdleQueue(): void {
     const needed = this.idleQueueSize - this.idleQueue.length
     if (needed <= 0) return
+
+    if (this.favoriteLoop) { this.fillFavoriteIdleQueue(needed); return }
 
     // 池子模式：确保 idleList 有足够的未使用歌曲
     this.ensureIdlePool(needed)
@@ -515,6 +525,80 @@ class PlaylistManager {
       songIds: allSongIds,
       timestamp: Date.now()
     })
+  }
+
+  // ==================== 收藏循环 ====================
+
+  isFavoriteLoop(): boolean { return this.favoriteLoop }
+
+  /** 开始循环播放收藏（按收藏顺序，播完从头再来；点歌仍插到下一首） */
+  startFavoriteLoop(songs: SongItem[]): boolean {
+    if (!songs || songs.length === 0) return false
+    if (!this.favoriteLoop) this.savedIdleInfo = this.idlePlaylistInfo
+    this.favoriteLoop = true
+    this.favoriteSongs = songs.map(s => ({ ...s }))
+    this.favoriteCursor = 0
+    this.queue = []
+    this.idleQueue = []
+    this.idleList = []
+    this.stubPool = []
+    this.currentIndex = -1
+    this.requestInsertPos = 0
+    this.isIdle = true
+    this.idlePlaylistInfo = { name: '收藏循环', owner: '', source: 'netease' }
+    this.fillFavoriteQueueStart()
+    return this.queue.length > 0
+  }
+
+  stopFavoriteLoop(): void {
+    if (!this.favoriteLoop) return
+    this.favoriteLoop = false
+    this.favoriteSongs = []
+    this.favoriteCursor = 0
+    if (this.savedIdleInfo) { this.idlePlaylistInfo = this.savedIdleInfo; this.savedIdleInfo = null }
+  }
+
+  /** 从收藏里按顺序取下一首（循环，跳过已在队列中的） */
+  private nextFavoriteSong(): SongItem | null {
+    const n = this.favoriteSongs.length
+    if (n === 0) return null
+    for (let i = 0; i < n; i++) {
+      const s = this.favoriteSongs[this.favoriteCursor % n]
+      this.favoriteCursor = (this.favoriteCursor + 1) % n
+      if (!this.queue.some(q => q.id === s.id)) return s
+    }
+    return null
+  }
+
+  private fillFavoriteIdleQueue(needed: number): void {
+    for (let i = 0; i < needed; i++) {
+      const s = this.nextFavoriteSong()
+      if (!s) break
+      this.queue.push(s)
+      this.idleQueue.push(s)
+      store.setCacheItem(s.id, s)
+    }
+  }
+
+  /** 收藏循环初始：display=第一首，后面按 idleQueueSize 补满 */
+  private fillFavoriteQueueStart(): void {
+    const first = this.nextFavoriteSong()
+    if (!first) return
+    this.queue = [first]
+    this.currentIndex = 0
+    this.idleQueue = []
+    this.fillFavoriteIdleQueue(this.idleQueueSize)
+    this.recalcRequestInsertPos()
+  }
+
+  private enterFavoriteIdleMode(): SongItem | null {
+    if (this.favoriteSongs.length === 0) return null
+    this.fillFavoriteQueueStart()
+    const song = this.queue[this.currentIndex] || this.queue[0]
+    if (!song) return null
+    store.addHistory(song, 'idle', '', 0)
+    store.setCacheItem(song.id, song)
+    return song
   }
 
   /** 随机重建 idleQueue（公开方法，供 IPC handler 在 CD 路径调用） */
