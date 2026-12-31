@@ -206,7 +206,8 @@ async function qqGetLyric(songmid: string): Promise<LyricLine[]> {
       req_0: {
         module: 'music.musichallSong.PlayLyricInfo',
         method: 'GetPlayLyricInfo',
-        param: { songMID: songmid, songID: 0, type: 0 }
+        // trans:1 才会返回翻译歌词（QQ 音乐接口默认不返回翻译）
+        param: { songMID: songmid, songID: 0, type: 0, trans: 1, trans_t: 0 }
       },
       comm: { format: 'json', ct: 24, cv: 0 }
     }

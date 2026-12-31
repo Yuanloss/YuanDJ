@@ -13,6 +13,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: '2.3.2',
+    items: [
+      {
+        title: 'QQ 音乐歌词翻译',
+        desc: '选择 QQ 音乐作为音源时，歌词的中文翻译现在也能正常显示。'
+      }
+    ]
+  },
+  {
     version: '2.3.1',
     items: [
       {
